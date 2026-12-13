@@ -1,0 +1,264 @@
+local ott1 = ott1UI or {}
+ott1UI = ott1
+
+local PROFILE = "ott1UI"
+local OWNER_BATTLETAG = "ott1#21442"
+local PREFIX = "|cFF3FC7EBott1:|r "
+local ERR = "|cFFFF0000ott1:|r "
+
+local function IsLoaded(addon)
+    return addon and C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon)
+end
+
+local function IsOwner()
+    if ott1.IsOwner then
+        return ott1:IsOwner()
+    end
+    if not _G.BNGetInfo then
+        return false
+    end
+    local _, battleTag = BNGetInfo()
+    return type(battleTag) == "string" and battleTag:lower() == OWNER_BATTLETAG:lower()
+end
+
+local function GetPlayerProfileKey()
+    local name = UnitName("player")
+    local realm = GetRealmName()
+    if name and realm and realm ~= "" then
+        return name .. " - " .. realm
+    end
+    return name
+end
+
+-----------------------------------------------------------
+-- 1. BigWigs (select existing "ott1UI" profile)
+-----------------------------------------------------------
+local function SelectBigWigsProfile()
+    if not IsLoaded("BigWigs") then return end
+
+    local db = _G.BigWigs3DB
+    local playerKey = GetPlayerProfileKey()
+    if type(db) == "table" and playerKey then
+        db.profileKeys = db.profileKeys or {}
+        db.profileKeys[playerKey] = PROFILE
+        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "BigWigs profile set to '" .. PROFILE .. "'.")
+    end
+end
+
+-----------------------------------------------------------
+-- 2. Northern Sky Raid Tools (select existing "ott1UI" profile)
+-----------------------------------------------------------
+local function SelectNSRTProfile()
+    if not IsLoaded("NorthernSkyRaidTools") then return end
+
+    local exists = (_G.NSAPI and NSAPI.ProfileExists and NSAPI:ProfileExists(PROFILE))
+        or (type(_G.NSRT) == "table" and type(_G.NSRT.Profiles) == "table" and _G.NSRT.Profiles[PROFILE] ~= nil)
+
+    if not exists then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "NSRT profile '" .. PROFILE .. "' not found—skipping.")
+        return
+    end
+
+    if type(_G.NSRT) == "table" and type(_G.NSRT.ProfileKeys) == "table" then
+        _G.NSRT.MainProfile = PROFILE
+        local playerKey = GetPlayerProfileKey()
+        if playerKey then
+            _G.NSRT.ProfileKeys[playerKey] = PROFILE
+        end
+    end
+
+    if _G.NSAPI and NSAPI.SetProfile then
+        pcall(NSAPI.SetProfile, NSAPI, PROFILE)
+    end
+
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "NSRT profile set to '" .. PROFILE .. "'.")
+end
+
+-----------------------------------------------------------
+-- 3. Blizzard Edit Mode (activate existing "ott1UI" layout)
+-----------------------------------------------------------
+local function SelectEditModeLayout()
+    if not (_G.C_EditMode and C_EditMode.GetLayouts and C_EditMode.SetActiveLayout) then
+        return
+    end
+
+    local layoutData = C_EditMode.GetLayouts()
+    if type(layoutData) ~= "table" or type(layoutData.layouts) ~= "table" then
+        return
+    end
+
+    local targetCustomIndex
+    for idx, layout in ipairs(layoutData.layouts) do
+        if layout and layout.layoutName == PROFILE then
+            targetCustomIndex = idx
+            break
+        end
+    end
+
+    if not targetCustomIndex then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Edit Mode layout '" .. PROFILE .. "' not found—skipping.")
+        return
+    end
+
+    local presetCount = (Enum and Enum.EditModePresetLayoutsMeta and Enum.EditModePresetLayoutsMeta.NumValues) or 2
+    local activeIndex = presetCount + targetCustomIndex
+
+    pcall(C_EditMode.SetActiveLayout, activeIndex)
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Edit Mode layout set to '" .. PROFILE .. "'.")
+end
+
+-----------------------------------------------------------
+-- 4. EllesmereUI (apply on next load so logout save never overwrites target)
+-----------------------------------------------------------
+ott1UIDB = ott1UIDB or {}
+
+local function SelectEUIProfile()
+    if not IsLoaded("EllesmereUI") then return end
+
+    local EUI = _G.EllesmereUI
+    local db
+    if type(EUI) == "table" and type(EUI.GetProfilesDB) == "function" then
+        local ok, res = pcall(EUI.GetProfilesDB)
+        if ok and type(res) == "table" then
+            db = res
+        end
+    end
+    db = db or _G.EllesmereUIDB
+
+    if type(db) ~= "table" or type(db.profiles) ~= "table" then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "EllesmereUI profile database not found—skipping.")
+        return
+    end
+
+    -- Exact name first, then a case-insensitive match.
+    local targetProfile
+    for _, candidate in ipairs({ "ott1", PROFILE }) do
+        if db.profiles[candidate] ~= nil then
+            targetProfile = candidate
+            break
+        end
+    end
+    if not targetProfile then
+        for name in pairs(db.profiles) do
+            local lower = type(name) == "string" and name:lower()
+            if lower == "ott1" or lower == "ott1ui" then
+                targetProfile = name
+                break
+            end
+        end
+    end
+
+    if not targetProfile then
+        local names = {}
+        for name in pairs(db.profiles) do
+            names[#names + 1] = tostring(name)
+        end
+        table.sort(names)
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "No 'ott1' or 'ott1UI' EllesmereUI profile found (have: "
+            .. (#names > 0 and table.concat(names, ", ") or "none") .. ")—skipping.")
+        return
+    end
+
+    -- EllesmereUI's active profile is account-wide, so no per-character entry is
+    -- needed. Queue the switch; ott1UI\Core.lua applies it early on the next load
+    -- (before EllesmereUI's modules build) and verifies it after login.
+    ott1UIDB = ott1UIDB or {}
+    if db.activeProfile == targetProfile then
+        ott1UIDB.pendingEUIProfile = nil
+        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "EllesmereUI already using '" .. targetProfile .. "'.")
+        return
+    end
+
+    ott1UIDB.pendingEUIProfile = targetProfile
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "EllesmereUI profile queued for '" .. targetProfile .. "' on reload.")
+end
+-----------------------------------------------------------
+-- 5. Myslot (owner-only: load existing "ott1UI_<CLASS>" profile)
+-----------------------------------------------------------
+local function LoadMyslotProfile()
+    if not IsOwner() then
+        return false
+    end
+
+    if not IsLoaded("Myslot") or not (SlashCmdList and SlashCmdList.MYSLOT) then
+        return false
+    end
+
+    local _, class = UnitClass("player")
+    if not class then
+        return false
+    end
+
+    local profileName = PROFILE .. "_" .. class
+
+    -- Check existing saved MyslotExports first so any custom tweaks are preserved
+    local hasExport = false
+    if type(_G.MyslotExports) == "table" and type(_G.MyslotExports.exports) == "table" then
+        for _, entry in ipairs(_G.MyslotExports.exports) do
+            if entry and entry.name == profileName and entry.value then
+                hasExport = true
+                break
+            end
+        end
+    end
+
+    -- Fallback: if this is a brand-new alt and MyslotExports doesn't have the entry yet,
+    -- seed it from ott1.Strings.Myslot[class] if available
+    if not hasExport then
+        local myslotStrings = ott1.Strings and ott1.Strings.Myslot
+        local rawValue = type(myslotStrings) == "table" and myslotStrings[class]
+        if rawValue then
+            _G.MyslotExports = _G.MyslotExports or {}
+            _G.MyslotExports.exports = _G.MyslotExports.exports or {}
+            table.insert(_G.MyslotExports.exports, { name = profileName, value = rawValue })
+            hasExport = true
+        end
+    end
+
+    if not hasExport then
+        return false
+    end
+
+    SlashCmdList.MYSLOT("load " .. profileName)
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Myslot profile '" .. profileName .. "' loaded.")
+    return true
+end
+
+-----------------------------------------------------------
+-- Run all profile selections and reload
+-----------------------------------------------------------
+local function DoReload()
+    if C_UI and C_UI.Reload then
+        C_UI.Reload()
+    else
+        ReloadUI()
+    end
+end
+
+function ott1:LoadProfiles()
+    if InCombatLockdown() then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cannot switch profiles or reload during combat.")
+        return
+    end
+
+    local function Step(label, fn)
+        local ok, res = pcall(fn)
+        if not ok then
+            DEFAULT_CHAT_FRAME:AddMessage(ERR .. label .. " step failed: " .. tostring(res))
+        end
+        return ok and res
+    end
+
+    Step("BigWigs", SelectBigWigsProfile)
+    Step("NSRT", SelectNSRTProfile)
+    Step("Edit Mode", SelectEditModeLayout)
+    Step("EllesmereUI", SelectEUIProfile)
+
+    local loadedMyslot = Step("Myslot", LoadMyslotProfile)
+    if loadedMyslot and C_Timer and C_Timer.After then
+        -- Give Myslot a short moment to finish applying action bars/binds before reloading
+        C_Timer.After(1.5, DoReload)
+    else
+        DoReload()
+    end
+end

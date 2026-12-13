@@ -11,13 +11,17 @@ Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\I
 ## Addon list
 
 [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)
+
 [BigWigs](https://www.curseforge.com/wow/addons/bigwigs)
+
 [Northern Sky Raid Tools](https://www.curseforge.com/wow/addons/northern-sky-raid-tools)
 
 ## Misc (not required, but nice)
 
 [Clean Icons](https://github.com/AcidWeb/Clean-Icons-Mechagnome-Edition)
+
 [ElvUI Glues](https://www.wowinterface.com/downloads/info25941-ElvUILoginScreenandCharacterSelectGlues.html)
+
 [Fonts](https://github.com/ott1-1/Fonts)
 
 See each respective page for installation guides.

@@ -2,9 +2,22 @@
 Installer and media addon for ott1UI for World of Warcraft.
 
 ## Installation
-Copy all three folders into your AddOns folder.
+Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\Addons`.
 
 ## Commands
-- `/ott1` or `/oui` opens the installer. Loads the initial installer. Use it on first install.
-- `/oui load` loads the profiles. All your customized edits will be applied when using this command. Use it on alts.
+- `/ott1` or `/oui` opens the installer. Use it on first install.
+- `/oui load` loads the profiles. All your customized edits to ott1UI will be applied when using this command. Use it on alts.
 
+## Addon list
+
+[EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)
+[BigWigs](https://www.curseforge.com/wow/addons/bigwigs)
+[Northern Sky Raid Tools](https://www.curseforge.com/wow/addons/northern-sky-raid-tools)
+
+## Misc (not required, but nice)
+
+[Clean Icons](https://github.com/AcidWeb/Clean-Icons-Mechagnome-Edition)
+[ElvUI Glues](https://www.wowinterface.com/downloads/info25941-ElvUILoginScreenandCharacterSelectGlues.html)
+[Fonts](https://github.com/ott1-1/Fonts)
+
+See each respective page for installation guides.

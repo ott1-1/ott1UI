@@ -3,6 +3,8 @@ Installer and media addon for ott1UI.
 
 1440p UI for World of Warcraft.
 
+Profiles for all Mage specializations and Shadow Priest are actively maintained; rudimentary support for all other specs.
+
 ## Installation
 Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\Addons`.
 
@@ -13,6 +15,8 @@ Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\I
 ## Addon list
 
 [EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui)
+
+    *All modules except for Bags, DataBars, Friends & Quickdraw should be enabled*
 
 [BigWigs](https://www.curseforge.com/wow/addons/bigwigs)
 

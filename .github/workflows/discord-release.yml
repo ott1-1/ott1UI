@@ -3,6 +3,12 @@ name: Post CHANGELOG.md to Discord
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag whose changelog should be posted (for example, 8.2.0)
+        required: true
+        type: string
 
 jobs:
   notify-discord:
@@ -20,7 +26,7 @@ jobs:
       - name: Extract latest CHANGELOG entry
         id: changelog
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
           RELEASE_BODY: ${{ github.event.release.body }}
         run: |
           NOTES=""
@@ -76,8 +82,8 @@ jobs:
       - name: Send Changelog to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          RELEASE_TITLE: ${{ github.event.release.name || github.event.release.tag_name }}
-          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_TITLE: ${{ github.event.release.name || inputs.release_tag || github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url || format('https://github.com/{0}/releases/tag/{1}', github.repository, inputs.release_tag) }}
           CHANGELOG_NOTES: ${{ steps.changelog.outputs.notes }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then

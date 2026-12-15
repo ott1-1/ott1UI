@@ -4,7 +4,7 @@ local ACCENT = { 0.247, 0.780, 0.922 }
 local DARK = { 0.05, 0.05, 0.05, 0.9 }
 local ROW_HEIGHT = 31
 local GROUP_ROW_HEIGHT = 21
-local FRAME_WIDTH, FRAME_HEIGHT = 400, 560
+local FRAME_WIDTH, FRAME_HEIGHT = 401, 560
 local GROUP_FAVORITES = "Favourites"
 local RAID_ROLE_MEDIA = "Interface\\AddOns\\EllesmereUIRaidFrames\\Media\\"
 local RAID_ROLE_TEXTURES = {
@@ -381,8 +381,23 @@ local function GroupFor(key)
     return db.assignments[key]
 end
 
+local function ShiftScrollBarRight(scrollFrame, amount)
+    local scrollBar = scrollFrame and scrollFrame.ScrollBar
+    if not scrollBar then return end
+    local anchors = {}
+    for index = 1, scrollBar:GetNumPoints() do
+        local point, relativeTo, relativePoint, x, y = scrollBar:GetPoint(index)
+        anchors[index] = { point, relativeTo, relativePoint, (x or 0) + amount, y or 0 }
+    end
+    scrollBar:ClearAllPoints()
+    for _, anchor in ipairs(anchors) do
+        scrollBar:SetPoint(anchor[1], anchor[2], anchor[3], anchor[4], anchor[5])
+    end
+end
+
 local function CreateScrollList(parent)
     list = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    ShiftScrollBarRight(list, 6)
     list:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     list:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -26, 0)
     listContent = CreateFrame("Frame", nil, list)
@@ -412,7 +427,7 @@ local function CreateFriendRow(index)
         end
     end)
     row.deleteButton.label:ClearAllPoints()
-    row.deleteButton.label:SetPoint("CENTER", row.deleteButton, "CENTER", 2, 1)
+    row.deleteButton.label:SetPoint("CENTER", row.deleteButton, "CENTER", 1.5, 1)
     row.deleteButton.label:SetJustifyH("CENTER")
     row.deleteButton.label:SetJustifyV("MIDDLE")
     row.deleteButton:SetPoint("RIGHT", row, "RIGHT", -3, 0)
@@ -1185,6 +1200,7 @@ local function BuildRaidRosterPanel()
     raidPanel:SetFrameLevel(contentHost:GetFrameLevel() + 2)
 
     raidScroll = CreateFrame("ScrollFrame", nil, raidPanel, "UIPanelScrollFrameTemplate")
+    ShiftScrollBarRight(raidScroll, 6)
     raidScroll:SetPoint("TOPLEFT", raidPanel, "TOPLEFT", 0, 0)
     raidScroll:SetPoint("BOTTOMRIGHT", raidPanel, "BOTTOMRIGHT", -26, 0)
     raidContent = CreateFrame("Frame", nil, raidScroll)
@@ -1449,7 +1465,7 @@ local function BuildFriendsFrame()
     if friendsFrame then return end
     friendsFrame = CreateFrame("Frame", "Ott1FriendsMainFrame", UIParent, "BackdropTemplate")
     friendsFrame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
-    friendsFrame:SetPoint("CENTER")
+    friendsFrame:SetPoint("CENTER", UIParent, "CENTER", 0.5, 0)
     friendsFrame:SetFrameStrata("HIGH")
     friendsFrame:SetMovable(true)
     friendsFrame:EnableMouse(true)
@@ -1470,7 +1486,7 @@ local function BuildFriendsFrame()
 
     local close = CreateFrame("Button", nil, titleBar, "UIPanelCloseButton")
     close:SetSize(20, 20)
-    close:SetPoint("RIGHT", titleBar, "RIGHT", 0, 0)
+    close:SetPoint("RIGHT", titleBar, "RIGHT", 0, 3)
     close:SetScript("OnClick", function() PlayClickSound(); friendsFrame:Hide() end)
 
     local topLabels = { "Friends", "Recent Allies", "Recruit a Friend" }
@@ -1546,22 +1562,23 @@ local function BuildFriendsFrame()
     friendsFrame.pageMessage:Hide()
     BuildRaidRosterPanel()
 
-    local addButton = CreateButton(friendsFrame, "Add Friend", (FRAME_WIDTH - 48) / 3, 24, function()
+    local footerButtonWidth = (FRAME_WIDTH - 26) / 3
+    local addButton = CreateButton(friendsFrame, "Add Friend", footerButtonWidth, 24, function()
         addFriendPopup:Show()
         addFriendPopup.editBox:SetFocus()
     end)
-    addButton:SetPoint("BOTTOMLEFT", friendsFrame, "BOTTOMLEFT", 14, 25)
-    local ignoreButton = CreateButton(friendsFrame, "Ignore List", (FRAME_WIDTH - 48) / 3, 24, function()
+    addButton:SetPoint("BOTTOMLEFT", friendsFrame, "BOTTOMLEFT", 12, 23)
+    local ignoreButton = CreateButton(friendsFrame, "Ignore List", footerButtonWidth, 24, function()
         currentTopTab, currentBottomTab = "Friends", nil
         SelectFriendsPage("Ignore List")
     end)
-    ignoreButton:SetPoint("BOTTOM", friendsFrame, "BOTTOM", 0, 25)
-    local messageButton = CreateButton(friendsFrame, "Send Message", (FRAME_WIDTH - 48) / 3, 24, function()
+    ignoreButton:SetPoint("BOTTOM", friendsFrame, "BOTTOM", 0, 23)
+    local messageButton = CreateButton(friendsFrame, "Send Message", footerButtonWidth, 24, function()
         if selectedFriend then WhisperFriend(selectedFriend)
         else ChatFrame_OpenChat("/w ") end
     end)
     messageButton.suppressClickSound = true
-    messageButton:SetPoint("BOTTOMRIGHT", friendsFrame, "BOTTOMRIGHT", -14, 25)
+    messageButton:SetPoint("BOTTOMRIGHT", friendsFrame, "BOTTOMRIGHT", -12, 23)
 
     friendsFrame:HookScript("OnShow", function()
         UpdateOwnStatusButton()

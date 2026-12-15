@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.3.1 — 2026-12-15
+
+- Made ott1UI Friends more aesthetically pleasing.
+
 ## 8.3.0 — 2026-12-15
 
 ### Addon updates

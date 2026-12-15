@@ -1,7 +1,7 @@
 ## Interface: 120000, 120001, 120005, 120007, 121000
 ## Title: |cFF3FC7EBott1|r|cFFFFFFFFUI Installer|r
 ## Author: ott1
-## Version: 8.3.0
+## Version: 8.3.1
 ## Notes: Installer for ott1UI. Type /ott1 or /oui for first time installs or to set up CVars.
 ## IconTexture: Interface\AddOns\ott1UI\Media\Orangutang
 ## Dependencies: ott1UI

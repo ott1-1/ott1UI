@@ -7,6 +7,8 @@ on:
 jobs:
   notify-discord:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -14,11 +16,45 @@ jobs:
       - name: Extract latest CHANGELOG entry
         id: changelog
         env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
           RELEASE_BODY: ${{ github.event.release.body }}
         run: |
           NOTES=""
           if [ -f CHANGELOG.md ]; then
-            NOTES=$(awk '/^#{1,3} \[?[0-9]+/{ if (found) exit; found=1; next } found' CHANGELOG.md)
+            NOTES=$(awk -v tag="$RELEASE_TAG" '
+              function get_version(line) {
+                sub(/^#{1,3}[[:space:]]+/, "", line)
+                sub(/^\[/, "", line)
+                sub(/^[vV]/, "", line)
+                sub(/\].*$/, "", line)
+                sub(/[[:space:]].*$/, "", line)
+                return line
+              }
+              function save_section() {
+                if (in_section) {
+                  if (section_version == target) matching = section_text
+                  if (section_number == 1) latest = section_text
+                }
+              }
+              BEGIN {
+                target = tag
+                sub(/^[vV]/, "", target)
+              }
+              /^#{1,3}[[:space:]]+(\[?[vV]?[0-9]+)/ {
+                save_section()
+                section_number++
+                section_version = get_version($0)
+                section_text = ""
+                in_section = 1
+                next
+              }
+              in_section { section_text = section_text $0 "\n" }
+              END {
+                save_section()
+                if (matching != "") printf "%s", matching
+                else if (latest != "") printf "%s", latest
+              }
+            ' CHANGELOG.md)
           fi
           if [ -z "$NOTES" ]; then
             NOTES="$RELEASE_BODY"
@@ -27,9 +63,10 @@ jobs:
             NOTES="No changelog details provided."
           fi
           {
-            echo 'notes<<EOF'
-            echo "$NOTES"
-            echo 'EOF'
+            DELIMITER="CHANGELOG_$(date +%s%N)"
+            printf 'notes<<%s\n' "$DELIMITER"
+            printf '%s\n' "$NOTES"
+            printf '%s\n' "$DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
       - name: Send Changelog to Discord
@@ -39,6 +76,10 @@ jobs:
           RELEASE_URL: ${{ github.event.release.html_url }}
           CHANGELOG_NOTES: ${{ steps.changelog.outputs.notes }}
         run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "Required secret DISCORD_WEBHOOK_URL is not configured." >&2
+            exit 1
+          fi
           PAYLOAD=$(jq -n \
             --arg title "$RELEASE_TITLE" \
             --arg url "$RELEASE_URL" \
@@ -46,7 +87,7 @@ jobs:
             '{
               username: "ott1UI Releases",
               embeds: [{
-                title: $title,
+                title: ($title | .[0:256]),
                 url: $url,
                 description: ($desc | .[0:4000]),
                 color: 16711680

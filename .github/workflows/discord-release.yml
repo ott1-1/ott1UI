@@ -100,7 +100,7 @@ jobs:
                 title: ($title | .[0:256]),
                 url: $url,
                 description: (if ($desc | length) > 4000 then ($desc | .[0:3990]) + "\n…" else $desc end),
-                color: 16711680
+                color: 2105893
               }]
             }')
           curl --fail-with-body --silent --show-error \

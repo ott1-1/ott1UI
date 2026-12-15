@@ -6,7 +6,7 @@ Installer and media addon for ott1UI.
 Profiles for all Mage specializations and Shadow Priest are actively maintained; rudimentary support for all other specs.
 
 ## Installation
-Copy all three ott1UI folders into `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\Addons`.
+Copy all three `ott1UI` folders into `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\Addons`.
 
 ## Commands
 - `/ott1` or `/oui` opens the installer. Use it on first install.

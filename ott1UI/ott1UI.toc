@@ -1,7 +1,7 @@
 ## Interface: 120000, 120001, 120005, 120007, 121000
 ## Title: |cFF3FC7EBott1|r|cFFFFFFFFUI|r
 ## Author: ott1
-## Version: 8.1.1
+## Version: 8.1.2
 ## Notes: AI coded slop. Type /ott1 or /oui to open.
 ## IconTexture: Interface\AddOns\ott1UI\Media\Orangutang
 ## SavedVariables: ott1UIDB

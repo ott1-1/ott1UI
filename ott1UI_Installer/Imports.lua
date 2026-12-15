@@ -75,8 +75,6 @@ local EUI_REQUIRED_MODULES = {
     { label = "Raid & Party Frames", addon = "EllesmereUIRaidFrames" },
     { label = "Resource Bars", addon = "EllesmereUIResourceBars" },
     { label = "Unit Frames", addon = "EllesmereUIUnitFrames" },
-    { label = "Bags", addon = "EllesmereUIBags" },
-
 }
 
 
@@ -114,8 +112,8 @@ local function GetMissingEUIModules()
 end
 
 StaticPopupDialogs["OTT1UI_EUI_MISSING_MODULES"] = {
-    text = "ott1UI: The following EllesmereUI modules are not loaded:\n\n|cFFFFD100%s|r\n\nEnable them and reload the UI?",
-    button1 = "Enable modules",
+    text = "ott1UI: The following required addons/modules are not loaded:\n\n|cFFFFD100%s|r\n\nEnable them and reload the UI?",
+    button1 = "Enable addons",
     button2 = CANCEL,
     OnAccept = function(_, missingList)
         if type(missingList) == "table" then
@@ -150,7 +148,7 @@ function ott1:ImportEUI()
             table.insert(displayLines, item.addon .. " (" .. item.label .. ")")
         end
         local listText = table.concat(displayLines, "\n")
-        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Missing required EllesmereUI modules: " .. table.concat(displayLines, ", "))
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Missing required addons/modules: " .. table.concat(displayLines, ", "))
         StaticPopup_Show("OTT1UI_EUI_MISSING_MODULES", listText, nil, missingModules)
         return false
     end
@@ -194,6 +192,45 @@ function ott1:ImportEUI()
 end
 
 ott1.ImportEllesmereUI = ott1.ImportEUI
+
+-----------------------------------------------------------
+-- Baganator (via Baganator.API.ImportString, overwrites "ott1UI")
+-----------------------------------------------------------
+function ott1:ImportBaganator()
+    if not CanImport("Baganator") then
+        return false
+    end
+
+    if not IsLoaded("Baganator") then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Baganator isn't loaded. Enable it and reload before importing again.")
+        return false
+    end
+
+    if not IsLoaded("Syndicator") then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Syndicator isn't loaded. Enable it and reload before importing again.")
+        return false
+    end
+
+    if not (_G.Baganator and Baganator.API and Baganator.API.ImportString) then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "This Baganator version is missing Baganator.API.ImportString. Update Baganator.")
+        return false
+    end
+
+    local importStr = self.Strings and self.Strings.Baganator
+    if not importStr or importStr == "" then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Baganator import string is missing.")
+        return false
+    end
+
+    local ok, err = pcall(Baganator.API.ImportString, importStr, PROFILE)
+    if not ok then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Baganator import failed: " .. tostring(err))
+        return false
+    end
+
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Baganator profile '" .. PROFILE .. "' imported and applied.")
+    return true
+end
 
 -----------------------------------------------------------
 -- BigWigs (direct SavedVariables table injection)
@@ -488,28 +525,26 @@ function ott1:ImportEditMode()
 end
 
 -----------------------------------------------------------
--- Everything, in order: BigWigs -> NSRT -> Myslot -> EditMode -> EUI
+-- Everything, in order: BigWigs -> NSRT -> Myslot -> EditMode -> Baganator -> EUI
 -----------------------------------------------------------
 function ott1:ImportAll()
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Starting full profile import...")
 
-    if self.ImportBigWigs then
-        self:ImportBigWigs()
+    local allOk = true
+    local function Run(method)
+        if self[method] and self[method](self) == false then
+            allOk = false
+        end
     end
 
-    if self.ImportNSRT then
-        self:ImportNSRT()
+    Run("ImportBigWigs")
+    Run("ImportNSRT")
+    if self:IsOwner() then
+        Run("ImportMyslot")
     end
+    Run("ImportEditMode")
+    Run("ImportBaganator")
+    Run("ImportEUI")
 
-    if self:IsOwner() and self.ImportMyslot then
-        self:ImportMyslot()
-    end
-
-    if self.ImportEditMode then
-        self:ImportEditMode()
-    end
-
-    if self.ImportEUI then
-        self:ImportEUI()
-    end
+    return allOk
 end

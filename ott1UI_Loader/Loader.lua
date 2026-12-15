@@ -108,7 +108,88 @@ local function SelectEditModeLayout()
 end
 
 -----------------------------------------------------------
--- 4. EllesmereUI (apply on next load so logout save never overwrites target)
+-- 4. Baganator (select existing "ott1UI" profile without overwriting)
+-----------------------------------------------------------
+local function SelectBaganatorProfile()
+    if not IsLoaded("Baganator") then return end
+
+    local function FindDialog()
+        for k, v in pairs(_G) do
+            if type(k) == "string" and k:match("^BaganatorCustomiseDialogFrame")
+                and type(v) == "table" and type(v.Views) == "table" then
+                return v
+            end
+        end
+    end
+
+    local dialog = FindDialog()
+    if not dialog and _G.Baganator and Baganator.CallbackRegistry then
+        pcall(Baganator.CallbackRegistry.TriggerEvent, Baganator.CallbackRegistry, "ShowCustomise")
+        dialog = FindDialog()
+        if dialog and dialog:IsShown() then
+            dialog:Hide()
+        end
+    end
+
+    local generalView = dialog and dialog.Views and dialog.Views[1]
+    local dropdown
+    if generalView and generalView.GetChildren then
+        for _, child in ipairs({ generalView:GetChildren() }) do
+            if child.DropDown and child.SetValue == nil and type(child.DropDown.menuGenerator) == "function" then
+                dropdown = child.DropDown
+                break
+            end
+        end
+    end
+
+    if not dropdown then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Could not access Baganator profile switcher—skipping.")
+        return
+    end
+
+    local alreadyActive = false
+    local selectProfile
+    local fakeBtn = { AddInitializer = function() end }
+    local fakeRoot = {
+        CreateRadio = function(_, label, isSelected, onSelect)
+            if label == PROFILE then
+                alreadyActive = type(isSelected) == "function" and isSelected() or false
+                selectProfile = onSelect
+            end
+            return fakeBtn
+        end,
+        CreateButton = function()
+            return fakeBtn
+        end,
+    }
+
+    local genOk = pcall(dropdown.menuGenerator, dropdown, fakeRoot)
+    if not genOk then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Could not read Baganator profiles—skipping.")
+        return
+    end
+
+    if type(selectProfile) ~= "function" then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Baganator profile '" .. PROFILE .. "' not found—skipping.")
+        return
+    end
+
+    if alreadyActive then
+        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Baganator already using '" .. PROFILE .. "'.")
+        return
+    end
+
+    local switchOk, switchErr = pcall(selectProfile)
+    if not switchOk then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Baganator profile switch failed: " .. tostring(switchErr))
+        return
+    end
+
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Baganator profile set to '" .. PROFILE .. "'.")
+end
+
+-----------------------------------------------------------
+-- 5. EllesmereUI (apply on next load so logout save never overwrites target)
 -----------------------------------------------------------
 ott1UIDB = ott1UIDB or {}
 
@@ -173,7 +254,7 @@ local function SelectEUIProfile()
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "EllesmereUI profile queued for '" .. targetProfile .. "' on reload.")
 end
 -----------------------------------------------------------
--- 5. Myslot (owner-only: load existing "ott1UI_<CLASS>" profile)
+-- 6. Myslot (owner-only: load existing "ott1UI_<CLASS>" profile)
 -----------------------------------------------------------
 local function LoadMyslotProfile()
     if not IsOwner() then
@@ -252,6 +333,7 @@ function ott1:LoadProfiles()
     Step("BigWigs", SelectBigWigsProfile)
     Step("NSRT", SelectNSRTProfile)
     Step("Edit Mode", SelectEditModeLayout)
+    Step("Baganator", SelectBaganatorProfile)
     Step("EllesmereUI", SelectEUIProfile)
 
     local loadedMyslot = Step("Myslot", LoadMyslotProfile)

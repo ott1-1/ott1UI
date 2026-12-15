@@ -1,6 +1,7 @@
 -- ott1UI window, built from plain Blizzard frames (no libraries).
 local ott1 = ott1UI
 local FONT = [[Interface\AddOns\ott1UI\Media\Fonts\Expressway.TTF]]
+local FAIL_SOUND = [[Interface\AddOns\ott1UI\Media\Sounds\OhNo.ogg]]
 local ACCENT = { 0.247, 0.780, 0.922 } -- 3FC7EB
 local WIDTH, HEIGHT = 500, 560
 local BTN_H, BTN_STEP = 24, 26
@@ -19,19 +20,37 @@ local function Text(parent, text, size, r, g, b)
     return fs
 end
 
-local function Button(parent, text, width, onClick, silent)
+local function DisableButton(b)
+    b:Disable()
+    b:SetBackdropBorderColor(0, 0, 0, 1)
+    b:SetBackdropColor(0.08, 0.08, 0.08, 1)
+    b.label:SetTextColor(0.5, 0.5, 0.5)
+end
+
+local function Button(parent, text, width, onClick, silent, disableOnClick)
     local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
     b:SetSize(width, BTN_H)
     Backdrop(b, { 0.12, 0.12, 0.12, 1 }, { 0, 0, 0, 1 })
     b.label = Text(b, text, 14)
     b.label:SetPoint("CENTER")
-    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 1) end)
-    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0, 0, 0, 1) end)
-    b:SetScript("OnClick", function()
-        if not silent then
-            PlaySound(888)
+    b:SetScript("OnEnter", function(self)
+        if self:IsEnabled() then
+            self:SetBackdropBorderColor(ACCENT[1], ACCENT[2], ACCENT[3], 1)
         end
-        onClick()
+    end)
+    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0, 0, 0, 1) end)
+    b:SetScript("OnClick", function(self)
+        local ok = onClick(self)
+        if not silent then
+            if ok == false then
+                PlaySoundFile(FAIL_SOUND, "Master")
+            else
+                PlaySound(888)
+            end
+        end
+        if disableOnClick and ok ~= false then
+            DisableButton(self)
+        end
     end)
     return b
 end
@@ -44,8 +63,8 @@ local function Column(parent)
         h:SetPoint("TOPLEFT", parent, "TOPLEFT", 20, self.y)
         self.y = self.y - 35
     end
-    function col:Button(text, onClick)
-        local b = Button(parent, text, WIDTH - 40, onClick)
+    function col:Button(text, onClick, disableOnClick)
+        local b = Button(parent, text, WIDTH - 40, onClick, nil, disableOnClick)
         b:SetPoint("TOPLEFT", parent, "TOPLEFT", 20, self.y)
         self.y = self.y - BTN_STEP
         return b
@@ -134,12 +153,12 @@ local function Build()
     -- Profiles
     local a = Column(addons)
     a:Header("Express Install")
-    a:Button("Import Everything", function() ott1:ImportAll() end)
+    a:Button("Import Everything", function() return ott1:ImportAll() end)
     a:Gap(24)
     a:Header("Advanced Install")
-    a:Button("BigWigs", function() ott1:ImportBigWigs() end)
-    a:Button("Northern Sky Raid Tools", function() ott1:ImportNSRT() end)
-    a:Button("Edit Mode", function() ott1:ImportEditMode() end)
+    a:Button("BigWigs", function() return ott1:ImportBigWigs() end, true)
+    a:Button("Northern Sky Raid Tools", function() return ott1:ImportNSRT() end, true)
+    a:Button("Edit Mode", function() return ott1:ImportEditMode() end, true)
     if ott1:IsOwner() then
         local hasMyslot = false
         if ott1.GetMyslotClass then
@@ -148,16 +167,17 @@ local function Build()
         end
         local myslotBtn = a:Button("Myslot (" .. (UnitClass("player")) .. ")", function()
             if ott1.ImportMyslot then
-                ott1:ImportMyslot()
+                return ott1:ImportMyslot()
             end
-        end)
+            return false
+        end, true)
         if not hasMyslot then
-            myslotBtn:Disable()
+            DisableButton(myslotBtn)
             myslotBtn.label:SetText("Myslot (no profile for this class)")
-            myslotBtn.label:SetTextColor(0.5, 0.5, 0.5)
         end
     end
-    a:Button("EllesmereUI", function() ott1:ImportEUI() end)
+    a:Button("Baganator", function() return ott1:ImportBaganator() end, true)
+    a:Button("EllesmereUI", function() return ott1:ImportEUI() end, true)
     a:Gap(24)
     a:Header("Finish Installation")
     a:Button("|cFF00FF00Finish & Reload|r", ReloadUI)
@@ -168,9 +188,9 @@ local function Build()
     c:Button("Setup All CVars", function() ApplyCVars("all"); print("|cFF3FC7EBott1:|r All CVars applied!") end)
     c:Gap(24)
     c:Header("Advanced Setup")
-    c:Button("Max Camera Distance", function() ApplyCVars("camera"); print("|cFF3FC7EBott1:|r Max camera zoom distance increased.") end)
-    c:Button("Floating Combat Text", function() ApplyCVars("fct"); print("|cFF3FC7EBott1:|r Floating combat text set up.") end)
-    c:Button("Chat Font Size", function() ApplyCVars("chat"); print("|cFF3FC7EBott1:|r Chat font size set to 14.") end)
+    c:Button("Max Camera Distance", function() ApplyCVars("camera"); print("|cFF3FC7EBott1:|r Max camera zoom distance increased.") end, true)
+    c:Button("Floating Combat Text", function() ApplyCVars("fct"); print("|cFF3FC7EBott1:|r Floating combat text set up.") end, true)
+    c:Button("Chat Font Size", function() ApplyCVars("chat"); print("|cFF3FC7EBott1:|r Chat font size set to 14.") end, true)
     c:Gap(24)
     c:Header("Finish Installation")
     c:Button("|cFF00FF00Finish & Reload|r", ReloadUI)

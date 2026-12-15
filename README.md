@@ -16,6 +16,8 @@ Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\I
 
 [Northern Sky Raid Tools](https://www.curseforge.com/wow/addons/northern-sky-raid-tools)
 
+[Baganator](https://www.curseforge.com/wow/addons/Baganator) + [Syndicator](https://www.curseforge.com/wow/addons/Syndicator)
+
 ## Misc (not required, but nice)
 
 [Clean Icons](https://github.com/AcidWeb/Clean-Icons-Mechagnome-Edition)

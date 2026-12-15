@@ -185,6 +185,7 @@ LSM:Register("sound", "|cff3FC7EBNo Reflect|r", path .. [[Sounds\No Reflect.ogg]
 LSM:Register("sound", "|cff3FC7EBNorth|r", path .. [[Sounds\North.ogg]])
 LSM:Register("sound", "|cff3FC7EBNot Safe|r", path .. [[Sounds\Not Safe.ogg]])
 LSM:Register("sound", "|cff3FC7EBNuke|r", path .. [[Sounds\Nuke.ogg]])
+LSM:Register("sound", "|cff3FC7EBOhNo|r", path .. [[Sounds\OhNo.ogg]])
 LSM:Register("sound", "|cff3FC7EBOkay lets go|r", path .. [[Sounds\Okay_lets_go.ogg]])
 LSM:Register("sound", "|cff3FC7EBOnYou|r", path .. [[Sounds\OnYou.ogg]])
 LSM:Register("sound", "|cff3FC7EBOrange|r", path .. [[Sounds\Orange.ogg]])

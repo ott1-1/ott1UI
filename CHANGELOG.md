@@ -1,0 +1,19 @@
+# Changelog
+
+## 8.2.0 — 2026-12-15
+
+### Addon updates
+
+- Added Blizzard Cooldown Manager import support for all 40 specializations. The installer imports layouts for the class currently being played, applies them to the matching specializations, and includes them in **Import Everything**.
+- Added a prompt when a class is missing its Cooldown Manager layouts. **Yes** imports that class’s layouts; **No** remembers the choice for that class. Successful imports close the prompt without reloading the game.
+- Added a confirmation prompt to `/nuke`. Confirming deletes all saved Cooldown Manager layouts without reloading.
+- The Cooldown Manager import button greys out after a successful import.
+- Updated addon chat messages to use consistent success and error prefixes.
+- Refreshed the installer window: moved the Profiles and CVars tabs into the header, removed the header strip’s title and background while keeping the close button, and set the main window background to 80% opacity.
+- Set the Cooldown Manager prompts to match the installer’s styling, use the class color in the missing-layout message, pulse smoothly when shown, and allow them to be dragged.
+- Updated all addon `.toc` versions to `8.2.0`.
+
+### UI profile updates (not addon changes)
+
+- **EllesmereUI:** Enabled Cast Bars in Mythic+ Tools.
+- **EllesmereUI:** Updated the Focus Cast Bar color.

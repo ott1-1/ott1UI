@@ -1,4 +1,4 @@
-name: Post Release Changelog to Discord
+name: Post CHANGELOG.md to Discord
 
 on:
   release:
@@ -8,10 +8,48 @@ jobs:
   notify-discord:
     runs-on: ubuntu-latest
     steps:
-      - name: Send Release Notes to Discord
-        uses: SethCohen/github-releases-to-discord@v1
-        with:
-          webhook_url: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          username: "ott1UI Releases"
-          color: "2105893"
-          footer_timestamp: true
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract latest CHANGELOG entry
+        id: changelog
+        env:
+          RELEASE_BODY: ${{ github.event.release.body }}
+        run: |
+          NOTES=""
+          if [ -f CHANGELOG.md ]; then
+            NOTES=$(awk '/^#{1,3} \[?[0-9]+/{ if (found) exit; found=1; next } found' CHANGELOG.md)
+          fi
+          if [ -z "$NOTES" ]; then
+            NOTES="$RELEASE_BODY"
+          fi
+          if [ -z "$NOTES" ]; then
+            NOTES="No changelog details provided."
+          fi
+          {
+            echo 'notes<<EOF'
+            echo "$NOTES"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Send Changelog to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          RELEASE_TITLE: ${{ github.event.release.name || github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          CHANGELOG_NOTES: ${{ steps.changelog.outputs.notes }}
+        run: |
+          PAYLOAD=$(jq -n \
+            --arg title "$RELEASE_TITLE" \
+            --arg url "$RELEASE_URL" \
+            --arg desc "$CHANGELOG_NOTES" \
+            '{
+              username: "ott1UI Releases",
+              embeds: [{
+                title: $title,
+                url: $url,
+                description: ($desc | .[0:4000]),
+                color: 16711680
+              }]
+            }')
+          curl -f -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"

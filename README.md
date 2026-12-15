@@ -14,7 +14,7 @@ Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\I
 
 ## Addon list
 
-[EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) — *All modules except for Bags, DataBars, Friends & Quickdraw should be enabled*
+[EllesmereUI](https://www.curseforge.com/wow/addons/ellesmereui) — _All modules except for **Bags**, **DataBars**, **Friends** & **Quickdraw** should be enabled_
 
 [BigWigs](https://www.curseforge.com/wow/addons/bigwigs)
 

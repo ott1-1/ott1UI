@@ -3,8 +3,8 @@ ott1UI = ott1
 
 local PROFILE = "ott1UI"
 local OWNER_BATTLETAG = "ott1#21442"
-local PREFIX = "|cFF3FC7EBott1:|r "
-local ERR = "|cFFFF0000ott1:|r "
+local PREFIX = "|cFF3FC7EBott1|rUI: "
+local ERR = "|cFFFF0000ott1|rUI: "
 
 local function IsLoaded(addon)
     return addon and C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(addon)
@@ -105,6 +105,58 @@ local function SelectEditModeLayout()
 
     pcall(C_EditMode.SetActiveLayout, activeIndex)
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Edit Mode layout set to '" .. PROFILE .. "'.")
+end
+
+-----------------------------------------------------------
+-- 3b. Blizzard Cooldown Manager (select existing spec layout)
+-----------------------------------------------------------
+local CDM_SPEC_NAMES = {
+    DEATHKNIGHT = { "Blood", "Frost", "Unholy" },
+    DEMONHUNTER = { "Havoc", "Vengeance", "Devourer" },
+    DRUID = { "Balance", "Feral", "Guardian", "Restoration" },
+    EVOKER = { "Devastation", "Preservation", "Augmentation" },
+    HUNTER = { "BeastMastery", "Marksmanship", "Survival" },
+    MAGE = { "Arcane", "Fire", "Frost" },
+    MONK = { "Brewmaster", "Mistweaver", "Windwalker" },
+    PALADIN = { "Holy", "Protection", "Retribution" },
+    PRIEST = { "Discipline", "Holy", "Shadow" },
+    ROGUE = { "Assassination", "Outlaw", "Subtlety" },
+    SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+    WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    WARRIOR = { "Arms", "Fury", "Protection" },
+}
+
+local function SelectCooldownManagerLayout()
+    local _, class = UnitClass("player")
+    local specIndex = GetSpecialization and GetSpecialization()
+    local names = class and CDM_SPEC_NAMES[class]
+    local specName = names and specIndex and names[specIndex]
+    if not specName then return end
+
+    if not (C_AddOns and C_AddOns.LoadAddOn) then return end
+    if not C_AddOns.IsAddOnLoaded("Blizzard_CooldownViewer") then
+        local loaded = C_AddOns.LoadAddOn("Blizzard_CooldownViewer")
+        if not loaded then return end
+    end
+
+    local settings = _G.CooldownViewerSettings
+    local manager = settings and settings.GetLayoutManager and settings:GetLayoutManager()
+    if not (manager and manager.GetLayoutByName and manager.SetActiveLayout) then return end
+
+    local specTag = _G.CooldownViewerUtil and CooldownViewerUtil.GetCurrentClassAndSpecTag
+        and CooldownViewerUtil.GetCurrentClassAndSpecTag()
+    local layout = manager:GetLayoutByName("ott1UI " .. specName, specTag)
+    if not layout then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cooldown Manager layout 'ott1UI " .. specName .. "' not found; skipping.")
+        return
+    end
+    local ok, result = pcall(manager.SetActiveLayout, manager, layout)
+    if ok and result then
+        if manager.SaveLayouts then
+            pcall(manager.SaveLayouts, manager)
+        end
+        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Cooldown Manager layout set to 'ott1UI " .. specName .. "'.")
+    end
 end
 
 -----------------------------------------------------------
@@ -333,6 +385,7 @@ function ott1:LoadProfiles()
     Step("BigWigs", SelectBigWigsProfile)
     Step("NSRT", SelectNSRTProfile)
     Step("Edit Mode", SelectEditModeLayout)
+    Step("Cooldown Manager", SelectCooldownManagerLayout)
     Step("Baganator", SelectBaganatorProfile)
     Step("EllesmereUI", SelectEUIProfile)
 

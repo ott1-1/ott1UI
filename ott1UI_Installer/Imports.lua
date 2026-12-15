@@ -1,8 +1,8 @@
 -- ott1UI profile imports.
 local ott1 = ott1UI
 local PROFILE = "ott1UI"
-local PREFIX = "|cFF3FC7EBott1:|r "
-local ERR = "|cFFFF0000ott1:|r "
+local PREFIX = "|cFF3FC7EBott1|rUI: "
+local ERR = "|cFFFF0000ott1|rUI: "
 
 local function IsLoaded(addon)
     return addon and C_AddOns.IsAddOnLoaded(addon)
@@ -525,7 +525,141 @@ function ott1:ImportEditMode()
 end
 
 -----------------------------------------------------------
--- Everything, in order: BigWigs -> NSRT -> Myslot -> EditMode -> Baganator -> EUI
+-- Blizzard Cooldown Manager (one layout per specialization)
+-----------------------------------------------------------
+local CDM_SPEC_NAMES = {
+    DEATHKNIGHT = { "Blood", "Frost", "Unholy" },
+    DEMONHUNTER = { "Havoc", "Vengeance", "Devourer" },
+    DRUID = { "Balance", "Feral", "Guardian", "Restoration" },
+    EVOKER = { "Devastation", "Preservation", "Augmentation" },
+    HUNTER = { "BeastMastery", "Marksmanship", "Survival" },
+    MAGE = { "Arcane", "Fire", "Frost" },
+    MONK = { "Brewmaster", "Mistweaver", "Windwalker" },
+    PALADIN = { "Holy", "Protection", "Retribution" },
+    PRIEST = { "Discipline", "Holy", "Shadow" },
+    ROGUE = { "Assassination", "Outlaw", "Subtlety" },
+    SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+    WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    WARRIOR = { "Arms", "Fury", "Protection" },
+}
+local CDM_CLASS_NAMES = {
+    DEATHKNIGHT = "DeathKnight", DEMONHUNTER = "DemonHunter", DRUID = "Druid",
+    EVOKER = "Evoker", HUNTER = "Hunter", MAGE = "Mage", MONK = "Monk",
+    PALADIN = "Paladin", PRIEST = "Priest", ROGUE = "Rogue", SHAMAN = "Shaman",
+    WARLOCK = "Warlock", WARRIOR = "Warrior",
+}
+-- Blizzard encodes class/spec as classID * 10 + specialization index.
+local CDM_CLASS_IDS = {
+    WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5,
+    DEATHKNIGHT = 6, SHAMAN = 7, MAGE = 8, WARLOCK = 9, MONK = 10,
+    DRUID = 11, DEMONHUNTER = 12, EVOKER = 13,
+}
+
+function ott1:ImportCooldownManager(classToken)
+    if not CanImport("Cooldown Manager") then return false end
+    if not (_G.C_AddOns and C_AddOns.LoadAddOn) then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cooldown Manager APIs are unavailable.")
+        return false
+    end
+    if not C_AddOns.IsAddOnLoaded("Blizzard_CooldownViewer") then
+        local loaded, reason = C_AddOns.LoadAddOn("Blizzard_CooldownViewer")
+        if not loaded then
+            DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Could not load Blizzard Cooldown Manager: " .. tostring(reason))
+            return false
+        end
+    end
+
+    local settings = _G.CooldownViewerSettings
+    local manager = settings and settings.GetLayoutManager and settings:GetLayoutManager()
+    if not (manager and manager.CreateLayoutsFromSerializedData and manager.ImportLayout and manager.RemoveLayout) then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cooldown Manager layout APIs are unavailable.")
+        return false
+    end
+
+    if not classToken then
+        local _, playerClass = UnitClass("player")
+        classToken = playerClass
+    end
+    local specsForClass = CDM_SPEC_NAMES[classToken]
+    if not specsForClass then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Could not determine the class to import.")
+        return false
+    end
+
+    local imported, failed = 0, {}
+    for key, specName in pairs({ [classToken] = specsForClass }) do
+        -- key is the class token; enumerate in-game specialization order.
+        for specIndex, shortName in ipairs(specName) do
+            local className = CDM_CLASS_NAMES[key]
+            local stringKey = className .. shortName
+            local raw = self.Strings and self.Strings[stringKey]
+            local layoutName = "ott1UI " .. shortName
+            local ids
+            if type(raw) == "string" and raw ~= "" then
+                local ok, result = pcall(manager.CreateLayoutsFromSerializedData, manager, raw)
+                if ok then ids = result end
+            end
+            local layout = ids and ids[1] and manager:GetLayout(ids[1])
+            if layout then
+                -- Remove any pre-existing copy and the temporary decoded layout,
+                -- then add a copy under our stable name while preserving its spec tag.
+                local tag = CDM_CLASS_IDS[key] * 10 + specIndex
+                local copy = manager:CopyLayout(layout)
+                copy.classAndSpecTag = tag
+                for id, existing in manager:EnumerateLayouts() do
+                    if id ~= ids[1] and existing and existing.layoutName == layoutName
+                        and existing.classAndSpecTag == tag then
+                        manager:RemoveLayout(id)
+                    end
+                end
+                manager:RemoveLayout(ids[1])
+                if CooldownManagerLayout_SetName then CooldownManagerLayout_SetName(copy, layoutName) else copy.layoutName = layoutName end
+                local addOk, added = pcall(manager.ImportLayout, manager, layoutName, copy)
+                if addOk and added then
+                    manager:SetPreviouslyActiveLayout(added)
+                    imported = imported + 1
+                else
+                    failed[#failed + 1] = stringKey
+                end
+            else
+                failed[#failed + 1] = stringKey
+            end
+        end
+    end
+
+    if imported == 0 then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "No Cooldown Manager layouts were imported.")
+        return false
+    end
+    local _, playerClass = UnitClass("player")
+    local playerSpecIndex = GetSpecialization and GetSpecialization()
+    local playerSpecName = playerClass and CDM_SPEC_NAMES[playerClass] and playerSpecIndex
+        and CDM_SPEC_NAMES[playerClass][playerSpecIndex]
+    if playerSpecName then
+        local currentTag = CDM_CLASS_IDS[playerClass] * 10 + playerSpecIndex
+        local currentLayout = manager:GetLayoutByName("ott1UI " .. playerSpecName, currentTag)
+        if currentLayout then
+            pcall(manager.SetActiveLayout, manager, currentLayout)
+        end
+    end
+    if manager.SaveLayouts then
+        pcall(manager.SaveLayouts, manager)
+    end
+    if #failed > 0 or imported ~= #specsForClass then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Only " .. imported .. " of " .. #specsForClass
+            .. " Cooldown Manager layouts imported for " .. classToken .. ".")
+        return false
+    end
+    if type(_G.ott1UIDB) == "table" and type(_G.ott1UIDB.cdmDeclined) == "table" then
+        _G.ott1UIDB.cdmDeclined[classToken] = nil
+    end
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. imported .. " Cooldown Manager layouts imported; current specialization applied."
+        .. (#failed > 0 and (" Missing/failed: " .. table.concat(failed, ", ")) or ""))
+    return true
+end
+
+-----------------------------------------------------------
+-- Everything, in order: BigWigs -> NSRT -> Myslot -> EditMode -> CDM -> Baganator -> EUI
 -----------------------------------------------------------
 function ott1:ImportAll()
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Starting full profile import...")
@@ -543,6 +677,7 @@ function ott1:ImportAll()
         Run("ImportMyslot")
     end
     Run("ImportEditMode")
+    Run("ImportCooldownManager")
     Run("ImportBaganator")
     Run("ImportEUI")
 

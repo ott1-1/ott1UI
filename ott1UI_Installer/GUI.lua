@@ -96,20 +96,18 @@ local function Build()
     f:SetMovable(true)
     f:EnableMouse(true)
     f:SetClampedToScreen(true)
-    Backdrop(f, { 0.05, 0.05, 0.05, 0.95 }, { 0, 0, 0, 1 })
+    Backdrop(f, { 0.05, 0.05, 0.05, 0.8 }, { 0, 0, 0, 1 })
     tinsert(UISpecialFrames, "Ott1MainGUI")
 
     -- Title bar (drag to move)
     local bar = CreateFrame("Frame", nil, f, "BackdropTemplate")
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
-    bar:SetHeight(20)
-    Backdrop(bar, { 0.1, 0.1, 0.1, 1 }, { 0, 0, 0, 0 })
+    bar:SetHeight(26)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() f:StartMoving() end)
     bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
-    Text(bar, "|cFF3FC7EBott1|rUI", 14):SetPoint("CENTER")
 
     local close = CreateFrame("Button", nil, bar, "UIPanelCloseButton")
     close:SetSize(20, 20)
@@ -136,8 +134,8 @@ local function Build()
 
     local tabs = { { "Profiles", addons }, { "CVars", cvars } }
     for i, tab in ipairs(tabs) do
-        local b = Button(f, tab[1], 120, function() Show(tab[2]) end, true)
-        b:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3 - ((#tabs - i) * 125), -24)
+        local b = Button(bar, tab[1], 120, function() Show(tab[2]) end, true)
+        b:SetPoint("LEFT", bar, "LEFT", 1 + ((i - 1) * 125), 0)
     end
 
     -- Home
@@ -159,6 +157,7 @@ local function Build()
     a:Button("BigWigs", function() return ott1:ImportBigWigs() end, true)
     a:Button("Northern Sky Raid Tools", function() return ott1:ImportNSRT() end, true)
     a:Button("Edit Mode", function() return ott1:ImportEditMode() end, true)
+    a:Button("Cooldown Manager", function() return ott1:ImportCooldownManager() end, true)
     if ott1:IsOwner() then
         local hasMyslot = false
         if ott1.GetMyslotClass then
@@ -185,12 +184,12 @@ local function Build()
     -- CVars
     local c = Column(cvars)
     c:Header("Express Setup")
-    c:Button("Setup All CVars", function() ApplyCVars("all"); print("|cFF3FC7EBott1:|r All CVars applied!") end)
+    c:Button("Setup All CVars", function() ApplyCVars("all"); print("|cFF3FC7EBott1|rUI: All CVars applied!") end)
     c:Gap(24)
     c:Header("Advanced Setup")
-    c:Button("Max Camera Distance", function() ApplyCVars("camera"); print("|cFF3FC7EBott1:|r Max camera zoom distance increased.") end, true)
-    c:Button("Floating Combat Text", function() ApplyCVars("fct"); print("|cFF3FC7EBott1:|r Floating combat text set up.") end, true)
-    c:Button("Chat Font Size", function() ApplyCVars("chat"); print("|cFF3FC7EBott1:|r Chat font size set to 14.") end, true)
+    c:Button("Max Camera Distance", function() ApplyCVars("camera"); print("|cFF3FC7EBott1|rUI: Max camera zoom distance increased.") end, true)
+    c:Button("Floating Combat Text", function() ApplyCVars("fct"); print("|cFF3FC7EBott1|rUI: Floating combat text set up.") end, true)
+    c:Button("Chat Font Size", function() ApplyCVars("chat"); print("|cFF3FC7EBott1|rUI: Chat font size set to 14.") end, true)
     c:Gap(24)
     c:Header("Finish Installation")
     c:Button("|cFF00FF00Finish & Reload|r", ReloadUI)

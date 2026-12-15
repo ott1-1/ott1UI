@@ -96,11 +96,10 @@ jobs:
             --arg desc "$CHANGELOG_NOTES" \
             '{
               username: "ott1UI Releases",
-              content: (("**" + $title + "**\n\n" + $desc) | .[0:2000]),
               embeds: [{
                 title: ($title | .[0:256]),
                 url: $url,
-                description: ($desc | .[0:4000]),
+                description: (if ($desc | length) > 4000 then ($desc | .[0:3990]) + "\n…" else $desc end),
                 color: 16711680
               }]
             }')

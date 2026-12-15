@@ -135,7 +135,7 @@ local function Build()
     local tabs = { { "Profiles", addons }, { "CVars", cvars } }
     for i, tab in ipairs(tabs) do
         local b = Button(bar, tab[1], 120, function() Show(tab[2]) end, true)
-        b:SetPoint("LEFT", bar, "LEFT", 1 + ((i - 1) * 125), 0)
+        b:SetPoint("LEFT", bar, "LEFT", 1 + ((i - 1) * 121), 0)
     end
 
     -- Home

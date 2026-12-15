@@ -1,5 +1,13 @@
 # Changelog
 
+## 8.3.0 — 2026-12-15
+
+### Addon updates
+
+- Created ott1UI Friends to reskin and extend the friends list, including friend groups, game details, and a raid roster view.
+- Improved friend and group sorting, and shortened long game details with ellipses.
+
+
 ## 8.2.0 — 2026-12-15
 
 ### Addon updates

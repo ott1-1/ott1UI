@@ -1,0 +1,10 @@
+## Interface: 120000, 120001, 120005, 120007, 121000
+## Title: |cFF3FC7EBott1|r|cFFFFFFFFUI Friends|r
+## Author: ott1
+## Version: 8.3.0
+## Notes: Reskins the World of Warcraft friends list to match ott1UI.
+## IconTexture: Interface\AddOns\ott1UI\Media\Orangutang
+## Dependencies: ott1UI
+## SavedVariables: ott1UIFriendsDB
+
+Friends.lua

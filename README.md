@@ -1,8 +1,6 @@
 # ott1UI
 Installer and media addon for ott1UI.
 
-1440p UI for World of Warcraft.
-
 Profiles for all Mage specializations and Shadow Priest are actively maintained; rudimentary support for all other specs.
 
 ## Installation

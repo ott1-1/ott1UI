@@ -24,6 +24,4 @@ Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\I
 
 [ElvUI Glues](https://www.wowinterface.com/downloads/info25941-ElvUILoginScreenandCharacterSelectGlues.html)
 
-[Fonts](https://github.com/ott1-1/Fonts)
-
 See each respective page for installation guides.

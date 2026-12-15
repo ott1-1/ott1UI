@@ -1,5 +1,7 @@
 # ott1UI
-Installer and media addon for ott1UI for World of Warcraft.
+Installer and media addon for ott1UI.
+
+1440p UI for World of Warcraft.
 
 ## Installation
 Copy all three folders into `C:\Program Files (x86)\World of Warcraft\_retail_\Interface\Addons`.

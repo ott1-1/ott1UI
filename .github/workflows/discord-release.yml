@@ -86,6 +86,7 @@ jobs:
             --arg desc "$CHANGELOG_NOTES" \
             '{
               username: "ott1UI Releases",
+              content: (("**" + $title + "**\n\n" + $desc) | .[0:2000]),
               embeds: [{
                 title: ($title | .[0:256]),
                 url: $url,
@@ -93,4 +94,7 @@ jobs:
                 color: 16711680
               }]
             }')
-          curl -f -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"
+          curl --fail-with-body --silent --show-error \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$DISCORD_WEBHOOK_URL"

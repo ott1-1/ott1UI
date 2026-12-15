@@ -1,0 +1,17 @@
+name: Post Release Changelog to Discord
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  notify-discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Release Notes to Discord
+        uses: SethCohen/github-releases-to-discord@v1
+        with:
+          webhook_url: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          username: "ott1UI Releases"
+          color: "2105893"
+          footer_timestamp: true

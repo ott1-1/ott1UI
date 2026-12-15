@@ -12,6 +12,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Release events default to the release tag. Read CHANGELOG.md from
+          # the default branch instead, where the release notes are committed.
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Extract latest CHANGELOG entry
         id: changelog

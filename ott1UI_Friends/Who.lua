@@ -106,15 +106,17 @@ function SearchWho()
         SendWho(query)
     end
 
-    -- Highly populated zones can hit the 50-result cap before the UI receives
-    -- its normal update. Watch the API cache briefly and render once the capped
-    -- result set is present, while ignoring an unrelated cached result set.
+    -- Watch the API cache as well as WHO_LIST_UPDATE. Some replies, especially
+    -- capped or empty searches, can update the cache before the UI event arrives.
     if whoPendingQuery and C_Timer and C_Timer.NewTicker then
         local elapsed = 0
         whoSearchTicker = C_Timer.NewTicker(0.1, function(ticker)
             elapsed = elapsed + 0.1
             local count, total, names = WhoResultSnapshot()
-            if count == 50 and total == 50 and (canUseCurrentResults or count ~= previousCount or total ~= previousTotal or names ~= previousNames) then
+            local resultSetChanged = count ~= previousCount or total ~= previousTotal or names ~= previousNames
+            local cappedRepeat = count == 50 and total == 50 and canUseCurrentResults
+            local stableEmpty = count == 0 and total == 0 and elapsed >= 1
+            if resultSetChanged or cappedRepeat or stableEmpty then
                 whoSearchTicker = nil
                 ticker:Cancel()
                 RefreshWhoResults()

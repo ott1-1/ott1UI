@@ -15,6 +15,8 @@ local LIVE_EVENTS = {
     "PLAYER_REGEN_DISABLED",
     "PLAYER_REGEN_ENABLED",
     "IGNORELIST_UPDATE",
+    "GUILD_ROSTER_UPDATE",
+    "PLAYER_GUILD_UPDATE",
 }
 
 -- Presence, roster, and search events stay off until the friends window is open.
@@ -68,6 +70,10 @@ events:SetScript("OnEvent", function(_, event, addonName)
         HandleWhoListUpdate()
     elseif event == "IGNORELIST_UPDATE" then
         if currentPage == "Ignore List" then RefreshIgnoreList() end
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        UpdateGuildCount()
+    elseif event == "PLAYER_GUILD_UPDATE" then
+        RequestGuildRoster()
     elseif FRIEND_UPDATE_EVENTS[event] then
         InvalidateFriendSnapshot()
         ScheduleFriendsRefresh()

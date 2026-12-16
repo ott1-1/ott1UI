@@ -351,7 +351,38 @@ function UpdateFriendCount(friends)
         onlineCount = 0
         for i = 1, #friends do if friends[i].online then onlineCount = onlineCount + 1 end end
     end
-    friendsFrame.friendCount:SetText(onlineCount .. "/" .. #friends .. " Online")
+    footerFriendOnline, footerFriendTotal = onlineCount, #friends
+    UpdateFooterCounts()
+end
+
+footerFriendOnline, footerFriendTotal = 0, 0
+footerGuildOnline, footerGuildTotal = 0, 0
+
+function UpdateFooterCounts()
+    if not friendsFrame or not friendsFrame.friendCount or not friendsFrame:IsShown() then return end
+    if friendsFrame.guildCount then
+        friendsFrame.guildCount:SetText("Online: G:" .. footerGuildOnline .. "/" .. footerGuildTotal)
+    end
+    friendsFrame.friendCount:SetText("F:" .. footerFriendOnline .. "/" .. footerFriendTotal)
+end
+
+function UpdateGuildCount()
+    if not friendsFrame or not friendsFrame:IsShown() then return end
+    local total, online = 0, 0
+    if IsInGuild and IsInGuild() and GetNumGuildMembers then
+        total, online = GetNumGuildMembers()
+    end
+    footerGuildOnline, footerGuildTotal = online or 0, total or 0
+    UpdateFooterCounts()
+end
+
+function RequestGuildRoster()
+    if not friendsFrame or not friendsFrame:IsShown() then return end
+    if IsInGuild and IsInGuild() then
+        if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster()
+        elseif GuildRoster then GuildRoster() end
+    end
+    UpdateGuildCount()
 end
 
 friendSnapshot, friendSnapshotDirty = nil, true
@@ -380,6 +411,7 @@ do
             else
                 UpdateOwnStatusButton()
                 UpdateFriendCount(GetFriendSnapshot())
+                UpdateGuildCount()
             end
         end
         if C_Timer and C_Timer.After then C_Timer.After(0.05, Run) else Run() end
@@ -1025,6 +1057,12 @@ function BuildFriendsFrame()
     CreateText(status, "|cFF3FC7EBott1|r|cFFFFFFFFUI Friends v" .. version .. "|r", 13):SetPoint("LEFT", status, "LEFT", 5, 0)
     friendsFrame.friendCount = CreateText(status, "", 13)
     friendsFrame.friendCount:SetPoint("RIGHT", status, "RIGHT", -5, 0)
+    local separator = status:CreateTexture(nil, "ARTWORK")
+    separator:SetColorTexture(1, 1, 1, 0.55)
+    separator:SetSize(1, 12)
+    separator:SetPoint("RIGHT", friendsFrame.friendCount, "LEFT", -11, 0)
+    friendsFrame.guildCount = CreateText(status, "", 13)
+    friendsFrame.guildCount:SetPoint("RIGHT", separator, "LEFT", -8, 0)
 
     contentHost = CreateFrame("Frame", nil, friendsFrame)
     contentHost:SetPoint("TOPLEFT", friendsFrame, "TOPLEFT", 12, -121)
@@ -1058,6 +1096,7 @@ function BuildFriendsFrame()
         SetFriendsEventsEnabled(true)
         InvalidateFriendSnapshot()
         UpdateOwnStatusButton()
+        RequestGuildRoster()
         SelectFriendsPage(currentPage)
     end)
     friendsFrame:HookScript("OnHide", function()

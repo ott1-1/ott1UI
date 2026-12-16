@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.3.2 — 2026-12-16
+
+- Added a Who tab search for players by name, guild, or zone, with results showing level, class, and zone.
+- Improved Who search result updates, including crowded and empty searches, and clear old results after a reload.
+- Added the addon version to the friends list footer.
+- Refined the alignment of the group expand, collapse, and delete controls.
+
 ## 8.3.1 — 2026-12-15
 
 - Made ott1UI Friends more aesthetically pleasing.

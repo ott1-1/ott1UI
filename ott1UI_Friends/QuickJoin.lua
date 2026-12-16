@@ -53,7 +53,7 @@ events:SetScript("OnEvent", function(_, event, addonName)
     elseif event == "SOCIAL_QUEUE_UPDATE" then
         if currentPage == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update() end
     elseif event == "WHO_LIST_UPDATE" then
-        -- The Who panel owns its list updates.
+        RefreshWhoResults()
     elseif FRIEND_UPDATE_EVENTS[event] then
         if FRIEND_LIST_PAGES[currentPage] then
             RefreshList()

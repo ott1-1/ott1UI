@@ -936,7 +936,8 @@ function BuildFriendsFrame()
     if friendsFrame then return end
     friendsFrame = CreateFrame("Frame", "Ott1FriendsMainFrame", UIParent, "BackdropTemplate")
     friendsFrame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
-    friendsFrame:SetPoint("CENTER", UIParent, "CENTER", 0.5, 0)
+    -- Same corner the default friends list uses, so a reload does not open it in the middle.
+    friendsFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -259)
     friendsFrame:SetFrameStrata("HIGH")
     friendsFrame:SetMovable(true)
     friendsFrame:EnableMouse(true)

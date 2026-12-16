@@ -5,6 +5,7 @@
 - Added a Who tab search for players by name, guild, or zone, with results showing level, class, and zone.
 - Added the addon version to the friends list footer.
 - Refined the alignment of the group expand, collapse, and delete controls.
+- Performance improvements.
 
 ## 8.3.1 — 2026-12-15
 

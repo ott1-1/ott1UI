@@ -1,26 +1,26 @@
 -- ott1UI Friends: Sorting module.
 function SortFriendNames(a, b)
-    local aName = string.lower(tostring(a.battleTag or a.bnetAccountName or a.accountName or a.name or ""))
-    local bName = string.lower(tostring(b.battleTag or b.bnetAccountName or b.accountName or b.name or ""))
+    local aCategory, bCategory = a.sortCategory, b.sortCategory
+    if not aCategory then aCategory = a.inGame and 1 or a.online and 2 or 3 end
+    if not bCategory then bCategory = b.inGame and 1 or b.online and 2 or 3 end
+    if aCategory ~= bCategory then return aCategory < bCategory end
+    local aName, bName = a.sortKey, b.sortKey
+    if not aName then aName = string.lower(tostring(a.battleTag or a.bnetAccountName or a.accountName or a.name or "")) end
+    if not bName then bName = string.lower(tostring(b.battleTag or b.bnetAccountName or b.accountName or b.name or "")) end
     if aName ~= bName then return aName < bName end
-    return tostring(a.key or "") < tostring(b.key or "")
+    local aKey, bKey = a.key or "", b.key or ""
+    return aKey < bKey
 end
 
 function AppendSortedFriendBuckets(groupFriends, ordered)
-    for category = 1, 3 do
-        for i = #friendSortScratch, 1, -1 do friendSortScratch[i] = nil end
-        for _, friend in ipairs(groupFriends) do
-            local friendCategory = friend.inGame and 1 or friend.online and 2 or 3
-            if friendCategory == category then
-                friendSortScratch[#friendSortScratch + 1] = friend
-            end
-        end
-        table.sort(friendSortScratch, SortFriendNames)
-        for _, friend in ipairs(friendSortScratch) do ordered[#ordered + 1] = friend end
-    end
+    local scratch = friendSortScratch
+    local count = #groupFriends
+    for i = 1, count do scratch[i] = groupFriends[i] end
+    for i = count + 1, #scratch do scratch[i] = nil end
+    table.sort(scratch, SortFriendNames)
+    for i = 1, count do ordered[#ordered + 1] = scratch[i] end
 end
 
 function SortGroupNames(a, b)
     return string.lower(a) < string.lower(b)
 end
-

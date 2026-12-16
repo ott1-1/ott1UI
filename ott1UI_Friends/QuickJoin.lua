@@ -1,17 +1,33 @@
 -- ott1UI Friends: QuickJoin module.
 events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
-events:RegisterEvent("FRIENDLIST_UPDATE")
-events:RegisterEvent("BN_FRIEND_INFO_CHANGED")
-events:RegisterEvent("BN_FRIEND_LIST_SIZE_CHANGED")
-events:RegisterEvent("BN_INFO_CHANGED")
-events:RegisterEvent("PLAYER_FLAGS_CHANGED")
-events:RegisterEvent("BN_CUSTOM_MESSAGE_CHANGED")
-events:RegisterEvent("GROUP_ROSTER_UPDATE")
-events:RegisterEvent("WHO_LIST_UPDATE")
-events:RegisterEvent("SOCIAL_QUEUE_UPDATE")
-events:RegisterEvent("PLAYER_REGEN_DISABLED")
-events:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+local LIVE_EVENTS = {
+    "FRIENDLIST_UPDATE",
+    "BN_FRIEND_INFO_CHANGED",
+    "BN_FRIEND_LIST_SIZE_CHANGED",
+    "BN_INFO_CHANGED",
+    "PLAYER_FLAGS_CHANGED",
+    "BN_CUSTOM_MESSAGE_CHANGED",
+    "GROUP_ROSTER_UPDATE",
+    "WHO_LIST_UPDATE",
+    "SOCIAL_QUEUE_UPDATE",
+    "PLAYER_REGEN_DISABLED",
+    "PLAYER_REGEN_ENABLED",
+}
+
+-- Presence, roster, and search events stay off until the friends window is open.
+function SetFriendsEventsEnabled(enabled)
+    if events._ott1Live == enabled then return end
+    events._ott1Live = enabled
+    if enabled then
+        for i = 1, #LIVE_EVENTS do events:RegisterEvent(LIVE_EVENTS[i]) end
+    else
+        for i = 1, #LIVE_EVENTS do events:UnregisterEvent(LIVE_EVENTS[i]) end
+        if StopWhoSearchTicker then StopWhoSearchTicker() end
+    end
+end
+
 events:SetScript("OnEvent", function(_, event, addonName)
     if event == "ADDON_LOADED" then
         if addonName == "ott1UI_Friends" then
@@ -22,16 +38,11 @@ events:SetScript("OnEvent", function(_, event, addonName)
             db.groupOrder = db.groupOrder or {}
             db.collapsed = db.collapsed or {}
             for i, group in ipairs(db.groups) do db.groupOrder[group] = db.groupOrder[group] or i end
+            AddAssignMenuOption()
         end
-        if addonName == "ott1UI_Friends" then
-            StyleFriendsFrame()
-            if C_AddOns and C_AddOns.LoadAddOn and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded("Blizzard_FriendsFrame") then
-                C_AddOns.LoadAddOn("Blizzard_FriendsFrame")
-            end
-        elseif addonName == "Blizzard_FriendsFrame" then
-            StyleFriendsFrame()
-        end
+        if addonName == "Blizzard_FriendsFrame" then InstallFriendsFrameHooks() end
         if addonName == "Blizzard_Menu" then AddAssignMenuOption() end
+        return
     elseif not friendsFrame or not friendsFrame:IsShown() then
         return
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -55,15 +66,11 @@ events:SetScript("OnEvent", function(_, event, addonName)
     elseif event == "WHO_LIST_UPDATE" then
         HandleWhoListUpdate()
     elseif FRIEND_UPDATE_EVENTS[event] then
-        if FRIEND_LIST_PAGES[currentPage] then
-            RefreshList()
-        else
-            UpdateOwnStatusButton()
-            UpdateFriendCount(FriendInfoList())
-        end
+        InvalidateFriendSnapshot()
+        ScheduleFriendsRefresh()
     else
         return
     end
 end)
 
-if FriendsFrame then StyleFriendsFrame() end
+if FriendsFrame then InstallFriendsFrameHooks() end

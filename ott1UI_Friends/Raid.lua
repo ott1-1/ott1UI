@@ -13,7 +13,10 @@ function BuildRaidRosterPanel()
     raidContent:SetSize(1, 1)
     raidScroll:SetScrollChild(raidContent)
     raidScroll:SetScript("OnSizeChanged", function(self, width)
-        raidContent:SetWidth(math.max(1, width - 4))
+        local contentWidth = math.max(1, (width or 1) - 4)
+        if contentWidth == self._ott1LayoutWidth then return end
+        self._ott1LayoutWidth = contentWidth
+        raidContent:SetWidth(contentWidth)
         if raidPanel:IsShown() and RefreshRaidRoster then RefreshRaidRoster() end
     end)
     raidScroll:SetScript("OnVerticalScroll", function(self, offset)
@@ -110,9 +113,10 @@ RefreshRaidRoster = function()
 
     local groups = {}
     for group = 1, 8 do groups[group] = {}; raidGroupCounts[group] = 0 end
-    local maxMembers = MAX_RAID_MEMBERS or 40
+    local maxMembers = GetNumGroupMembers and GetNumGroupMembers() or 0
+    local getRaidRosterInfo = GetRaidRosterInfo
     for index = 1, maxMembers do
-        local name, rank, subgroup, _, _, classFile, _, online, isDead, _, _, combatRole = GetRaidRosterInfo(index)
+        local name, rank, subgroup, _, _, classFile, _, online, isDead, _, _, combatRole = getRaidRosterInfo(index)
         if name then
             subgroup = tonumber(subgroup) or 1
             if not groups[subgroup] then groups[subgroup] = {} end

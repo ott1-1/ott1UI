@@ -67,7 +67,8 @@ function CreateLightweightRowVisuals(frame)
     frame.rowBorder = {}
     for i = 1, 4 do
         local edge = frame:CreateTexture(nil, "OVERLAY")
-        edge:SetColorTexture(0, 0, 0, 1)
+        edge:SetColorTexture(1, 1, 1, 1)
+        edge:SetVertexColor(0, 0, 0, 1)
         frame.rowBorder[i] = edge
     end
     frame.rowBorder[1]:SetPoint("TOPLEFT", frame, "TOPLEFT")
@@ -85,7 +86,16 @@ function CreateLightweightRowVisuals(frame)
 end
 
 function SetRowBorderColor(frame, r, g, b, a)
-    for i = 1, 4 do frame.rowBorder[i]:SetColorTexture(r, g, b, a) end
+    for i = 1, 4 do frame.rowBorder[i]:SetVertexColor(r, g, b, a) end
+end
+
+function SetRowBackgroundColor(frame, r, g, b, a)
+    local background = frame.rowBackground
+    if not background._ott1Textured then
+        background:SetColorTexture(1, 1, 1, 1)
+        background._ott1Textured = true
+    end
+    background:SetVertexColor(r, g, b, a)
 end
 
 function PlayClickSound()
@@ -154,12 +164,19 @@ end
 
 function SetEllipsizedText(fontString, text)
     text = tostring(text or "")
+    local width = fontString:GetWidth()
+    if width and width > 0 and fontString._ott1EllipsisText == text and fontString._ott1EllipsisWidth == width then return end
     fontString:SetWordWrap(false)
     if fontString.SetNonSpaceWrap then fontString:SetNonSpaceWrap(false) end
     if fontString.SetMaxLines then fontString:SetMaxLines(1) end
     fontString:SetText(text)
-    local width = fontString:GetWidth()
-    if not width or width <= 0 or fontString:GetStringWidth() <= width then return end
+    if not width or width <= 0 or fontString:GetStringWidth() <= width then
+        if width and width > 0 then
+            fontString._ott1EllipsisText = text
+            fontString._ott1EllipsisWidth = width
+        end
+        return
+    end
 
     local characters, position = {}, 1
     while position <= #text do
@@ -176,6 +193,8 @@ function SetEllipsizedText(fontString, text)
         if fontString:GetStringWidth() <= width then low = middle else high = middle - 1 end
     end
     fontString:SetText(table.concat(characters, "", 1, low) .. "...")
+    fontString._ott1EllipsisText = text
+    fontString._ott1EllipsisWidth = width
 end
 
 function CreateButton(parent, text, width, height, onClick)
@@ -212,46 +231,72 @@ function AddUniqueDetailPart(parts, value)
     parts[#parts + 1] = value
 end
 
+function PrepareFriendEntry(entry)
+    local sortName = entry.battleTag or entry.bnetAccountName or entry.accountName or entry.name or ""
+    entry.sortKey = strlower(tostring(sortName))
+    entry.sortCategory = entry.inGame and 1 or entry.online and 2 or 3
+    entry.searchKey = strlower((entry.battleTag or "") .. " " .. (entry.accountName or "") .. " " .. (entry.name or ""))
+    return entry
+end
+
 function FriendInfoList()
     local entries = {}
-    local numFriends = C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0
+    local onlineCount = 0
+    local friendList = C_FriendList
+    local battleNet = C_BattleNet
+    local getFriendInfo = friendList and friendList.GetFriendInfoByIndex
+    local numFriends = friendList and friendList.GetNumFriends and friendList.GetNumFriends() or 0
+    local wowClient = BNET_CLIENT_WOW or "WoW"
+    local projectID = WOW_PROJECT_ID
+    local getRealmName = GetRealmName
+    local offlineIcon, afkIcon, dndIcon, onlineIcon = FRIENDS_TEXTURE_OFFLINE, FRIENDS_TEXTURE_AFK, FRIENDS_TEXTURE_DND, FRIENDS_TEXTURE_ONLINE
     for i = 1, numFriends do
-        local info = C_FriendList.GetFriendInfoByIndex(i)
+        local info = getFriendInfo(i)
         if info and info.name then
-            entries[#entries + 1] = {
+            local connected = info.connected
+            local entry = {
                 key = FriendKey(info.name), name = info.name,
                 note = info.notes or info.note,
-                gameProgram = info.connected and (BNET_CLIENT_WOW or "WoW") or nil,
-                realmName = info.realmName or info.realm or (info.connected and GetRealmName and GetRealmName()),
+                gameProgram = connected and wowClient or nil,
+                realmName = info.realmName or info.realm or (connected and getRealmName and getRealmName()),
                 zoneName = info.area,
-                detail = not info.connected and "Offline" or (info.area or ""),
-                online = info.connected, favorite = false, level = info.level,
+                detail = not connected and "Offline" or (info.area or ""),
+                online = connected, favorite = false, level = info.level,
                 faction = info.faction or info.factionName, isWoW = true,
-                wowProjectID = WOW_PROJECT_ID,
-                inGame = info.connected,
-                presenceIcon = not info.connected and FRIENDS_TEXTURE_OFFLINE
-                    or info.status == "AFK" and FRIENDS_TEXTURE_AFK
-                    or info.status == "DND" and FRIENDS_TEXTURE_DND or FRIENDS_TEXTURE_ONLINE,
+                wowProjectID = projectID,
+                inGame = connected,
+                presenceIcon = not connected and offlineIcon
+                    or info.status == "AFK" and afkIcon
+                    or info.status == "DND" and dndIcon or onlineIcon,
             }
+            PrepareFriendEntry(entry)
+            if connected then onlineCount = onlineCount + 1 end
+            entries[#entries + 1] = entry
         end
     end
 
-    if C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends then
+    local getAccountInfo = battleNet and battleNet.GetFriendAccountInfo
+    local getNumGameAccounts = battleNet and battleNet.GetFriendNumGameAccounts
+    local getGameAccountInfo = battleNet and battleNet.GetFriendGameAccountInfo
+    if getAccountInfo and BNGetNumFriends then
+        local isBattleNetApp = IsBattleNetApp
+        local addUniqueDetailPart = AddUniqueDetailPart
         local total = BNGetNumFriends()
         for i = 1, total do
-            local info = C_BattleNet.GetFriendAccountInfo(i)
+            local info = getAccountInfo(i)
             if info and info.bnetAccountID then
                 local game = info.gameAccountInfo
-                if C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendGameAccountInfo then
-                    for gameIndex = 1, C_BattleNet.GetFriendNumGameAccounts(i) do
-                        local candidate = C_BattleNet.GetFriendGameAccountInfo(i, gameIndex)
-                        if candidate and candidate.isOnline and not IsBattleNetApp(candidate.clientProgram) then
+                if info.isOnline and getNumGameAccounts and getGameAccountInfo then
+                    local gameAccounts = getNumGameAccounts(i)
+                    for gameIndex = 1, gameAccounts do
+                        local candidate = getGameAccountInfo(i, gameIndex)
+                        if candidate and candidate.isOnline and not isBattleNetApp(candidate.clientProgram) then
                             game = candidate
                             break
                         end
                     end
                 end
-                local gamePlaying = game and game.isOnline and not IsBattleNetApp(game.clientProgram) or false
+                local gamePlaying = game and game.isOnline and not isBattleNetApp(game.clientProgram) or false
                 local displayCharacter = gamePlaying and game.characterName and game.characterName ~= ""
                 local name = displayCharacter and game.characterName or info.accountName
                 local isAway = info.isAFK or (game and game.isGameAFK)
@@ -262,20 +307,20 @@ function FriendInfoList()
                 if gamePlaying then
                     -- Preserve every useful bit Blizzard provides for the active game.
                     local parts = {}
-                    AddUniqueDetailPart(parts, game.richPresence)
-                    AddUniqueDetailPart(parts, game.areaName)
-                    AddUniqueDetailPart(parts, game.realmDisplayName or game.realmName)
+                    addUniqueDetailPart(parts, game.richPresence)
+                    addUniqueDetailPart(parts, game.areaName)
+                    addUniqueDetailPart(parts, game.realmDisplayName or game.realmName)
                     detail = table.concat(parts, " - ")
                 end
-                local isWoW = game and game.clientProgram == (BNET_CLIENT_WOW or "WoW")
-                local presenceIcon = FRIENDS_TEXTURE_OFFLINE
+                local isWoW = game and game.clientProgram == wowClient
+                local presenceIcon = offlineIcon
                 if online then
-                    if isDND then presenceIcon = FRIENDS_TEXTURE_DND
-                    elseif isAway then presenceIcon = FRIENDS_TEXTURE_AFK
-                    elseif game and IsBattleNetApp(game.clientProgram) then presenceIcon = "Interface\\ChatFrame\\UI-ChatIcon-ArmoryChat"
-                    else presenceIcon = FRIENDS_TEXTURE_ONLINE end
+                    if isDND then presenceIcon = dndIcon
+                    elseif isAway then presenceIcon = afkIcon
+                    elseif game and isBattleNetApp(game.clientProgram) then presenceIcon = "Interface\\ChatFrame\\UI-ChatIcon-ArmoryChat"
+                    else presenceIcon = onlineIcon end
                 end
-                entries[#entries + 1] = {
+                local entry = {
                     key = "BN:" .. tostring(info.bnetAccountID), name = name,
                     accountName = displayCharacter and info.accountName or nil,
                     bnetAccountName = info.accountName, battleTag = info.battleTag,
@@ -289,17 +334,56 @@ function FriendInfoList()
                     level = isWoW and gamePlaying and game.characterLevel, presenceIcon = presenceIcon,
                     wowProjectID = game and game.wowProjectID,
                 }
+                PrepareFriendEntry(entry)
+                if online then onlineCount = onlineCount + 1 end
+                entries[#entries + 1] = entry
             end
         end
     end
+    entries.onlineCount = onlineCount
     return entries
 end
 
 function UpdateFriendCount(friends)
-    if not friendsFrame or not friendsFrame.friendCount then return end
-    local onlineCount = 0
-    for _, friend in ipairs(friends) do if friend.online then onlineCount = onlineCount + 1 end end
+    if not friendsFrame or not friendsFrame.friendCount or not friends then return end
+    local onlineCount = friends.onlineCount
+    if onlineCount == nil then
+        onlineCount = 0
+        for i = 1, #friends do if friends[i].online then onlineCount = onlineCount + 1 end end
+    end
     friendsFrame.friendCount:SetText(onlineCount .. "/" .. #friends .. " Online")
+end
+
+friendSnapshot, friendSnapshotDirty = nil, true
+
+function InvalidateFriendSnapshot()
+    friendSnapshotDirty = true
+end
+
+function GetFriendSnapshot()
+    if friendSnapshotDirty or not friendSnapshot then
+        friendSnapshot = FriendInfoList()
+        friendSnapshotDirty = false
+    end
+    return friendSnapshot
+end
+
+do
+    local refreshQueued = false
+    function ScheduleFriendsRefresh()
+        if refreshQueued then return end
+        refreshQueued = true
+        local function Run()
+            refreshQueued = false
+            if not friendsFrame or not friendsFrame:IsShown() then return end
+            if FRIEND_LIST_PAGES[currentPage] then RefreshList()
+            else
+                UpdateOwnStatusButton()
+                UpdateFriendCount(GetFriendSnapshot())
+            end
+        end
+        if C_Timer and C_Timer.After then C_Timer.After(0.05, Run) else Run() end
+    end
 end
 
 function WhisperFriend(friend)
@@ -415,7 +499,7 @@ function CreateFriendRow(index)
     row.groupToggle:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 3, 3)
     Backdrop(row.groupToggle, { 0.12, 0.06, 0.02, 1 }, ACCENT)
     row.groupToggle.label = CreateText(row.groupToggle, "+", 13, { 1, 0.75, 0.05 })
-    row.groupToggle.label:SetPoint("CENTER", row.groupToggle, "CENTER", 1.5, 0.5)
+    row.groupToggle.label:SetPoint("CENTER", row.groupToggle, "CENTER", 0.5, 0.5)
     row.groupToggle.label:SetJustifyH("CENTER")
     row.groupToggle.label:SetJustifyV("MIDDLE")
     row.groupToggle:SetScript("OnClick", function(self)
@@ -469,15 +553,17 @@ RefreshList = function()
     if not list or not db or not FRIEND_LIST_PAGES[currentPage] then return end
     if friendsFrame and not friendsFrame:IsShown() then return end
     UpdateOwnStatusButton()
-    local friends = currentPage == "Recent Allies" and RecentAllyInfoList() or FriendInfoList()
-    local summaryFriends = currentPage == "Recent Allies" and FriendInfoList() or friends
+    local source = currentPage == "Recent Allies" and RecentAllyInfoList() or GetFriendSnapshot()
+    local summaryFriends = currentPage == "Recent Allies" and GetFriendSnapshot() or source
     UpdateFriendCount(summaryFriends)
     local searchText = friendsFrame and friendsFrame.searchBox and strlower(strtrim(friendsFrame.searchBox:GetText() or "")) or ""
+    local friends = source
     if searchText ~= "" then
-        for i = #friends, 1, -1 do
-            local friend = friends[i]
-            local haystack = strlower((friend.battleTag or "") .. " " .. (friend.accountName or "") .. " " .. (friend.name or ""))
-            if not haystack:find(searchText, 1, true) then table.remove(friends, i) end
+        friends = {}
+        for i = 1, #source do
+            local friend = source[i]
+            local haystack = friend.searchKey or strlower((friend.battleTag or "") .. " " .. (friend.accountName or "") .. " " .. (friend.name or ""))
+            if haystack:find(searchText, 1, true) then friends[#friends + 1] = friend end
         end
     end
     local buckets = { [GROUP_FAVORITES] = {} }
@@ -490,11 +576,16 @@ RefreshList = function()
     end
     table.sort(groupNames, SortGroupNames)
     buckets.Unassigned = {}
-
-    for _, friend in ipairs(friends) do
-        local target = friend.favorite and GROUP_FAVORITES or GroupFor(friend.key)
-        local bucket = buckets[target] or buckets.Unassigned
-        bucket[#bucket + 1] = friend
+    local bucketOnline = {}
+    if currentPage ~= "Recent Allies" then
+        for i = 1, #friends do
+            local friend = friends[i]
+            local target = friend.favorite and GROUP_FAVORITES or GroupFor(friend.key)
+            if not target or not buckets[target] then target = "Unassigned" end
+            local bucket = buckets[target]
+            bucket[#bucket + 1] = friend
+            if friend.online then bucketOnline[target] = (bucketOnline[target] or 0) + 1 end
+        end
     end
 
     local ordered = {}
@@ -507,6 +598,9 @@ RefreshList = function()
     end
     if currentPage == "Recent Allies" then
         buckets["Recent Allies"] = friends
+        local recentOnline = 0
+        for i = 1, #friends do if friends[i].online then recentOnline = recentOnline + 1 end end
+        bucketOnline["Recent Allies"] = recentOnline
         ordered[#ordered + 1] = { header = "Recent Allies" }
         AppendSortedFriendBuckets(friends, ordered)
     else
@@ -533,14 +627,14 @@ RefreshList = function()
             row.name:SetPoint("LEFT", row, "LEFT", 23, 0)
             row.name:SetText("[" .. label .. "]")
             row.name:SetTextColor(1, 0.82, 0.05)
-            row.detail:SetText(db.collapsed[entry.header] and "+" or "−")
             row.groupToggle.label:SetText(db.collapsed[entry.header] and "+" or "-")
             row.groupToggle.label:ClearAllPoints()
-            row.groupToggle.label:SetPoint("CENTER", row.groupToggle, "CENTER", 1.5, db.collapsed[entry.header] and 0.5 or 1.5)
+            row.groupToggle.label:SetPoint("CENTER", row.groupToggle, "CENTER", 0.5, db.collapsed[entry.header] and 0.5 or 1.5)
             row.groupToggle:SetShown(entry.header ~= "Recent Allies")
             row.presence:Hide(); row.accountName:Hide(); row.level:Hide()
-            local total, online = #buckets[entry.header], 0
-            for _, member in ipairs(buckets[entry.header]) do if member.online then online = online + 1 end end
+            row.detail._ott1EllipsisText = nil
+            local total = #(buckets[entry.header] or {})
+            local online = bucketOnline[entry.header] or 0
             row.detail:SetText(online .. "/" .. total)
             row.detail:SetTextColor(1, 0.82, 0.05)
             row.detail:SetWidth(60)
@@ -549,7 +643,7 @@ RefreshList = function()
             row.detail:ClearAllPoints()
             row.detail:SetPoint("RIGHT", row, "RIGHT", -25, 0)
             row:Enable()
-            row.rowBackground:SetColorTexture(0, 0, 0, 0)
+            SetRowBackgroundColor(row, 0, 0, 0, 0)
             SetRowBorderColor(row, 0, 0, 0, 0)
         else
             row.friend = entry
@@ -603,7 +697,7 @@ RefreshList = function()
             if not entry.online and entry.accountName then row.accountName:SetTextColor(0.60, 0.60, 0.60)
             else row.accountName:SetTextColor(0.247, 0.780, 0.922) end
             row:Enable()
-            row.rowBackground:SetColorTexture(0.10, 0.10, 0.10, 0.75)
+            SetRowBackgroundColor(row, 0.10, 0.10, 0.10, 0.75)
         end
         row:Show()
         offsetY = offsetY + rowHeight
@@ -960,23 +1054,24 @@ function BuildFriendsFrame()
     messageButton:SetPoint("BOTTOMRIGHT", friendsFrame, "BOTTOMRIGHT", -12, 23)
 
     friendsFrame:HookScript("OnShow", function()
+        SetFriendsEventsEnabled(true)
+        InvalidateFriendSnapshot()
         UpdateOwnStatusButton()
         SelectFriendsPage(currentPage)
+    end)
+    friendsFrame:HookScript("OnHide", function()
+        SetFriendsEventsEnabled(false)
     end)
     friendsFrame:Hide()
     BuildPopups()
     UpdateTabStyles()
 end
 
-function StyleFriendsFrame()
-    BuildFriendsFrame()
-    if not _G.Ott1FriendsInitComplete then
-        _G.Ott1FriendsInitComplete = true
-        AddAssignMenuOption()
-    end
+function InstallFriendsFrameHooks()
     if FriendsFrame and not FriendsFrame._ott1HideHook then
         FriendsFrame._ott1HideHook = true
         FriendsFrame:HookScript("OnShow", function(self)
+            EnsureFriendsUI()
             self:Hide()
             if friendsFrame and not friendsFrame:IsShown() then friendsFrame:Show() end
         end)
@@ -984,11 +1079,10 @@ function StyleFriendsFrame()
     if type(ToggleFriendsFrame) == "function" and not _G.Ott1FriendsToggleOverride then
         _G.Ott1FriendsToggleOverride = true
         _G.ToggleFriendsFrame = function()
+            EnsureFriendsUI()
             if friendsFrame:IsShown() then friendsFrame:Hide() else friendsFrame:Show() end
         end
     end
-    if FriendsFrame then FriendsFrame:Hide() end
-    StyleBattleNetFrame()
     local statusDropDown = _G.FriendsFrameStatusDropDown
     if statusDropDown then
         if not statusDropDown._ott1HiddenHook then
@@ -997,6 +1091,22 @@ function StyleFriendsFrame()
         end
         statusDropDown:Hide()
     end
+end
+
+function EnsureFriendsUI()
+    if friendsFrame then return end
+    StyleFriendsFrame()
+end
+
+function StyleFriendsFrame()
+    BuildFriendsFrame()
+    if not _G.Ott1FriendsInitComplete then
+        _G.Ott1FriendsInitComplete = true
+        AddAssignMenuOption()
+    end
+    InstallFriendsFrameHooks()
+    if FriendsFrame then FriendsFrame:Hide() end
+    StyleBattleNetFrame()
     AddAssignMenuOption()
-    RefreshList()
+    if friendsFrame:IsShown() then RefreshList() end
 end

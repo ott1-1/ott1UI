@@ -8,7 +8,7 @@ function RecentAllyInfoList()
         local state = recent.stateData or {}
         local interaction = recent.interactionData and recent.interactionData.interactions
         local lastAction = interaction and interaction[1] and interaction[1].description
-        entries[#entries + 1] = {
+        local entry = {
             key = "RA:" .. tostring(character.guid or character.fullName or character.name),
             name = character.fullName or character.name or recent.name or "",
             detail = state.currentLocation or lastAction or "Recent Ally",
@@ -17,6 +17,8 @@ function RecentAllyInfoList()
             presenceIcon = state.isDND and FRIENDS_TEXTURE_DND or state.isAFK and FRIENDS_TEXTURE_AFK
                 or state.isOnline and FRIENDS_TEXTURE_ONLINE or FRIENDS_TEXTURE_OFFLINE,
         }
+        PrepareFriendEntry(entry)
+        entries[#entries + 1] = entry
     end
     return entries
 end

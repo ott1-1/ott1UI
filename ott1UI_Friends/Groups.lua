@@ -101,6 +101,7 @@ RefreshAssignPopup = function()
 end
 
 function OpenAssignPopup(friend)
+    if not friendsFrame then EnsureFriendsUI() end
     selectedFriend = friend or selectedFriend
     if not selectedFriend then return end
     assignPopup.friend = selectedFriend
@@ -136,12 +137,18 @@ function AddAssignMenuOption()
                         online = info and info.isOnline,
                     }
                 elseif name then
-                    local normalizedName = strlower(name)
-                    for _, entry in ipairs(FriendInfoList()) do
-                        if entry.name and strlower(entry.name) == normalizedName
-                            or entry.accountName and strlower(entry.accountName) == normalizedName then
-                            friend = entry
-                            break
+                    local source = friendSnapshot
+                    if (not source or friendSnapshotDirty) and friendsFrame and friendsFrame:IsShown() then
+                        source = GetFriendSnapshot()
+                    end
+                    if source then
+                        local normalizedName = strlower(name)
+                        for _, entry in ipairs(source) do
+                            if entry.name and strlower(entry.name) == normalizedName
+                                or entry.accountName and strlower(entry.accountName) == normalizedName then
+                                friend = entry
+                                break
+                            end
                         end
                     end
                 end
@@ -207,7 +214,9 @@ function AddAssignMenuOption()
             OpenAssignPopup(friend)
         end)
         if UnitPopup_ShowMenu then
-            hooksecurefunc("UnitPopup_ShowMenu", function()
+            hooksecurefunc("UnitPopup_ShowMenu", function(a, b)
+                local which = type(a) == "string" and a or b
+                if which ~= "FRIEND" and which ~= "FRIEND_OFFLINE" and which ~= "BN_FRIEND" and which ~= "BN_FRIEND_OFFLINE" then return end
                 if C_Timer and C_Timer.After then
                     C_Timer.After(0, function() StyleTextTree(_G.DropDownList1) end)
                 else

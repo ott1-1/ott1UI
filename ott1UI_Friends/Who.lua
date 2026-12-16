@@ -8,16 +8,18 @@ whoSawCacheClear = false
 
 function WhoResultSnapshot()
     local count, total = 0, 0
-    if C_FriendList and C_FriendList.GetNumWhoResults then
-        count, total = C_FriendList.GetNumWhoResults()
-    end
+    local getNumWhoResults = C_FriendList and C_FriendList.GetNumWhoResults
+    if getNumWhoResults then count, total = getNumWhoResults() end
     count, total = count or 0, total or count or 0
-    local names = {}
-    for index = 1, count do
-        local info = C_FriendList and C_FriendList.GetWhoInfo and C_FriendList.GetWhoInfo(index)
-        names[index] = info and info.fullName or ""
+    local firstName, lastName = "", ""
+    local getWhoInfo = C_FriendList and C_FriendList.GetWhoInfo
+    if count > 0 and getWhoInfo then
+        local first = getWhoInfo(1)
+        local last = count > 1 and getWhoInfo(count) or first
+        firstName = first and first.fullName or ""
+        lastName = last and last.fullName or ""
     end
-    return count, total, table.concat(names, "\n")
+    return count, total, firstName, lastName
 end
 
 function StopWhoSearchTicker()
@@ -101,6 +103,7 @@ function SearchWho()
     if not whoPanel then return end
     local query = strtrim(whoPanel.searchBox:GetText() or "")
     if query == "" then
+        StopWhoSearchTicker()
         ClearWhoResults("Enter a name, guild, zone, or filter")
         return
     end
@@ -112,7 +115,9 @@ function SearchWho()
         SetWhoToUI(1)
     end
     whoHasSearchedThisSession = true
-    local previousCount, previousTotal, previousNames = WhoResultSnapshot()
+    -- Drop any in-flight ticker before it can nil whoSearchTicker and orphan this search.
+    StopWhoSearchTicker()
+    local previousCount, previousTotal, previousFirst, previousLast = WhoResultSnapshot()
     local canUseCurrentResults = query == whoLastSuccessfulQuery
     whoPendingQuery = query
     whoSawCacheClear = false
@@ -127,12 +132,17 @@ function SearchWho()
     -- the cache before the normal UI event arrives. An empty cache can also be
     -- a transient clear, so only accept it after it remains empty for a while.
     if whoPendingQuery and C_Timer and C_Timer.NewTicker then
-        local elapsed = 0
-        whoSearchTicker = C_Timer.NewTicker(0.1, function(ticker)
-            elapsed = elapsed + 0.1
-            local count, total, names = WhoResultSnapshot()
+        local step, elapsed = 0.25, 0
+        whoSearchTicker = C_Timer.NewTicker(step, function(ticker)
+            if not friendsFrame or not friendsFrame:IsShown() then
+                whoSearchTicker = nil
+                ticker:Cancel()
+                return
+            end
+            elapsed = elapsed + step
+            local count, total, firstName, lastName = WhoResultSnapshot()
             if count == 0 and total == 0 then whoSawCacheClear = true end
-            local resultSetChanged = count ~= previousCount or total ~= previousTotal or names ~= previousNames
+            local resultSetChanged = count ~= previousCount or total ~= previousTotal or firstName ~= previousFirst or lastName ~= previousLast
             local cappedResult = count == 50 and total == 50 and (canUseCurrentResults or whoSawCacheClear or resultSetChanged)
             local settledEmpty = count == 0 and total == 0 and elapsed >= 5
             if (resultSetChanged and count > 0) or cappedResult or settledEmpty then

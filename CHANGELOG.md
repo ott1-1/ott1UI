@@ -1,5 +1,11 @@
 # Changelog
 
+## 8.3.3 — 2026-12-16
+
+- Added an ignore list for viewing, adding, and removing ignored players.
+- Moved the friends window to the left side of the screen.
+- The footer now shows guild and friends online counts, separated by a vertical line.
+
 ## 8.3.2 — 2026-12-16
 
 - Added a Who tab search for players by name, guild, or zone, with results showing level, class, and zone.

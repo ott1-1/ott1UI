@@ -1,13 +1,48 @@
 -- ott1UI Friends: Who module.
 whoPanel = nil
+whoHasSearchedThisSession = false
+whoSearchTicker = nil
+whoPendingQuery = nil
+whoLastSuccessfulQuery = nil
 
-function RefreshWhoResults()
-    if not whoPanel or not whoPanel:IsShown() then return end
+function WhoResultSnapshot()
     local count, total = 0, 0
     if C_FriendList and C_FriendList.GetNumWhoResults then
         count, total = C_FriendList.GetNumWhoResults()
     end
     count, total = count or 0, total or count or 0
+    local names = {}
+    for index = 1, count do
+        local info = C_FriendList and C_FriendList.GetWhoInfo and C_FriendList.GetWhoInfo(index)
+        names[index] = info and info.fullName or ""
+    end
+    return count, total, table.concat(names, "\n")
+end
+
+function StopWhoSearchTicker()
+    if whoSearchTicker then
+        whoSearchTicker:Cancel()
+        whoSearchTicker = nil
+    end
+end
+
+function ClearWhoResults(message)
+    if not whoPanel then return end
+    for _, row in ipairs(whoPanel.rows) do row:Hide() end
+    whoPanel.resultsContent:SetHeight(1)
+    whoPanel.resultCount:SetText(message or "")
+end
+
+function RefreshWhoResults()
+    if not whoPanel or not whoPanel:IsShown() then return end
+    if not whoHasSearchedThisSession then
+        ClearWhoResults("Enter a name, guild, zone, or filter")
+        return
+    end
+    local count, total = WhoResultSnapshot()
+    whoLastSuccessfulQuery = whoPendingQuery or whoLastSuccessfulQuery
+    whoPendingQuery = nil
+    StopWhoSearchTicker()
     whoPanel.resultCount:SetText(count .. " / " .. total .. " players")
 
     for _, row in ipairs(whoPanel.rows) do row:Hide() end
@@ -50,13 +85,44 @@ function SearchWho()
     if not whoPanel then return end
     local query = strtrim(whoPanel.searchBox:GetText() or "")
     if query == "" then
-        whoPanel.resultCount:SetText("Enter a name, guild, zone, or filter")
+        ClearWhoResults("Enter a name, guild, zone, or filter")
         return
     end
+    -- Keep Who replies in the addon UI so every search, including a repeat
+    -- of the same filter, raises WHO_LIST_UPDATE for this panel.
+    if C_FriendList and C_FriendList.SetWhoToUi then
+        C_FriendList.SetWhoToUi(true)
+    elseif SetWhoToUI then
+        SetWhoToUI(1)
+    end
+    whoHasSearchedThisSession = true
+    local previousCount, previousTotal, previousNames = WhoResultSnapshot()
+    local canUseCurrentResults = query == whoLastSuccessfulQuery
+    whoPendingQuery = query
+    ClearWhoResults("Searching...")
     if C_FriendList and C_FriendList.SendWho then
         C_FriendList.SendWho(query)
     elseif SendWho then
         SendWho(query)
+    end
+
+    -- Highly populated zones can hit the 50-result cap before the UI receives
+    -- its normal update. Watch the API cache briefly and render once the capped
+    -- result set is present, while ignoring an unrelated cached result set.
+    if whoPendingQuery and C_Timer and C_Timer.NewTicker then
+        local elapsed = 0
+        whoSearchTicker = C_Timer.NewTicker(0.1, function(ticker)
+            elapsed = elapsed + 0.1
+            local count, total, names = WhoResultSnapshot()
+            if count == 50 and total == 50 and (canUseCurrentResults or count ~= previousCount or total ~= previousTotal or names ~= previousNames) then
+                whoSearchTicker = nil
+                ticker:Cancel()
+                RefreshWhoResults()
+            elseif elapsed >= 5 then
+                whoSearchTicker = nil
+                ticker:Cancel()
+            end
+        end)
     end
 end
 

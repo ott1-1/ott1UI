@@ -927,7 +927,7 @@ function BuildFriendsFrame()
     Backdrop(status, { 0.1, 0.1, 0.1, 1 }, { 0, 0, 0, 0 })
     local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("ott1UI_Friends", "Version")
         or GetAddOnMetadata and GetAddOnMetadata("ott1UI_Friends", "Version") or ""
-    CreateText(status, "|cFF3FC7EBott1|r|cFFFFFFFFUI Friends " .. version .. "|r", 13):SetPoint("LEFT", status, "LEFT", 5, 0)
+    CreateText(status, "|cFF3FC7EBott1|r|cFFFFFFFFUI Friends v" .. version .. "|r", 13):SetPoint("LEFT", status, "LEFT", 5, 0)
     friendsFrame.friendCount = CreateText(status, "", 13)
     friendsFrame.friendCount:SetPoint("RIGHT", status, "RIGHT", -5, 0)
 

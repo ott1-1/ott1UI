@@ -4,6 +4,7 @@ whoHasSearchedThisSession = false
 whoSearchTicker = nil
 whoPendingQuery = nil
 whoLastSuccessfulQuery = nil
+whoSawCacheClear = false
 
 function WhoResultSnapshot()
     local count, total = 0, 0
@@ -81,6 +82,21 @@ function RefreshWhoResults()
     whoPanel.resultsContent:SetHeight(math.max(count * 26, 1))
 end
 
+function HandleWhoListUpdate()
+    if not whoPendingQuery then
+        RefreshWhoResults()
+        return
+    end
+    local count, total = WhoResultSnapshot()
+    if count == 0 and total == 0 then
+        -- WoW may emit an update while clearing the previous result set, before
+        -- the response to the new query arrives. Keep the pending state here.
+        whoSawCacheClear = true
+        return
+    end
+    RefreshWhoResults()
+end
+
 function SearchWho()
     if not whoPanel then return end
     local query = strtrim(whoPanel.searchBox:GetText() or "")
@@ -99,6 +115,7 @@ function SearchWho()
     local previousCount, previousTotal, previousNames = WhoResultSnapshot()
     local canUseCurrentResults = query == whoLastSuccessfulQuery
     whoPendingQuery = query
+    whoSawCacheClear = false
     ClearWhoResults("Searching...")
     if C_FriendList and C_FriendList.SendWho then
         C_FriendList.SendWho(query)
@@ -107,21 +124,27 @@ function SearchWho()
     end
 
     -- Watch the API cache as well as WHO_LIST_UPDATE. Capped replies can update
-    -- the cache before the normal UI event arrives.
+    -- the cache before the normal UI event arrives. An empty cache can also be
+    -- a transient clear, so only accept it after it remains empty for a while.
     if whoPendingQuery and C_Timer and C_Timer.NewTicker then
         local elapsed = 0
         whoSearchTicker = C_Timer.NewTicker(0.1, function(ticker)
             elapsed = elapsed + 0.1
             local count, total, names = WhoResultSnapshot()
+            if count == 0 and total == 0 then whoSawCacheClear = true end
             local resultSetChanged = count ~= previousCount or total ~= previousTotal or names ~= previousNames
-            local cappedRepeat = count == 50 and total == 50 and canUseCurrentResults
-            if resultSetChanged or cappedRepeat then
+            local cappedResult = count == 50 and total == 50 and (canUseCurrentResults or whoSawCacheClear or resultSetChanged)
+            local settledEmpty = count == 0 and total == 0 and elapsed >= 5
+            if (resultSetChanged and count > 0) or cappedResult or settledEmpty then
                 whoSearchTicker = nil
                 ticker:Cancel()
                 RefreshWhoResults()
-            elseif elapsed >= 5 then
+            elseif elapsed >= 20 then
                 whoSearchTicker = nil
                 ticker:Cancel()
+                if whoPanel and whoPanel:IsShown() and whoPendingQuery then
+                    whoPanel.resultCount:SetText("No response yet. Press Enter to retry.")
+                end
             end
         end)
     end

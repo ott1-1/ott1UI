@@ -8,3 +8,9 @@
 ## SavedVariables: ott1UIFriendsDB
 
 Friends.lua
+Sorting.lua
+Groups.lua
+Raid.lua
+RecentAllies.lua
+Who.lua
+QuickJoin.lua

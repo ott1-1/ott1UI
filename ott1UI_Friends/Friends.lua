@@ -1,47 +1,39 @@
 -- ott1UI Friends: friends window styling, custom groups, and sorted presentation.
-local FONT = [[Interface\AddOns\ott1UI\Media\Fonts\Expressway.TTF]]
-local ACCENT = { 0.247, 0.780, 0.922 }
-local DARK = { 0.05, 0.05, 0.05, 0.9 }
-local ROW_HEIGHT = 31
-local GROUP_ROW_HEIGHT = 21
-local FRAME_WIDTH, FRAME_HEIGHT = 401, 560
-local GROUP_FAVORITES = "Favourites"
-local RAID_ROLE_MEDIA = "Interface\\AddOns\\EllesmereUIRaidFrames\\Media\\"
-local RAID_ROLE_TEXTURES = {
+FONT = [[Interface\AddOns\ott1UI\Media\Fonts\Expressway.TTF]]
+ACCENT = { 0.247, 0.780, 0.922 }
+DARK = { 0.05, 0.05, 0.05, 0.9 }
+ROW_HEIGHT = 31
+GROUP_ROW_HEIGHT = 21
+FRAME_WIDTH, FRAME_HEIGHT = 401, 560
+GROUP_FAVORITES = "Favourites"
+RAID_ROLE_MEDIA = "Interface\\AddOns\\EllesmereUIRaidFrames\\Media\\"
+RAID_ROLE_TEXTURES = {
     TANK = RAID_ROLE_MEDIA .. "tank.png",
     HEALER = RAID_ROLE_MEDIA .. "healer.png",
     DAMAGER = RAID_ROLE_MEDIA .. "dps.png",
 }
-local FRIEND_LIST_PAGES = { Contacts = true, Friends = true, ["Recent Allies"] = true }
-local NATIVE_PANELS = {
+FRIEND_LIST_PAGES = { Contacts = true, Friends = true, ["Recent Allies"] = true }
+NATIVE_PANELS = {
     ["Recruit a Friend"] = "RecruitAFriendFrame", Who = "WhoFrame",
     ["Quick Join"] = "QuickJoinFrame", ["Ignore List"] = "IgnoreListFrame",
 }
-local EXTERNAL_PANELS = { "RecentAlliesFrame", "RecruitAFriendFrame", "WhoFrame", "QuickJoinFrame", "IgnoreListFrame" }
-local FRIEND_UPDATE_EVENTS = {
+EXTERNAL_PANELS = { "RecentAlliesFrame", "RecruitAFriendFrame", "WhoFrame", "QuickJoinFrame", "IgnoreListFrame" }
+FRIEND_UPDATE_EVENTS = {
     FRIENDLIST_UPDATE = true, BN_FRIEND_INFO_CHANGED = true,
     BN_FRIEND_LIST_SIZE_CHANGED = true, BN_INFO_CHANGED = true,
     PLAYER_FLAGS_CHANGED = true, BN_CUSTOM_MESSAGE_CHANGED = true,
 }
-local FRIEND_GAME_NAMES = {
+FRIEND_GAME_NAMES = {
     [BNET_CLIENT_SC2 or "S2"] = "StarCraft II",
     [BNET_CLIENT_D3 or "D3"] = "Diablo III",
     [BNET_CLIENT_WTCG or "WTCG"] = "Hearthstone",
     [BNET_CLIENT_HEROES or "Hero"] = "Heroes of the Storm",
     [BNET_CLIENT_OVERWATCH or "Pro"] = "Overwatch",
 }
-local friendSortScratch = {}
-local db
-local list, listContent, assignPopup, createPopup, addFriendPopup, deleteGroupPopup, battleTagPopup, friendsFrame
-local contentHost, currentPage = nil, "Contacts"
-local raidPanel, raidScroll, raidContent, raidMessage, raidGroupCards, raidGroupCounts
-local RefreshRaidRoster
-local CanMoveRaidMembers, GetDropSubgroup, MoveRaidMember
-local currentTopTab, currentBottomTab = "Friends", "Contacts"
-local topTabButtons, bottomTabButtons = {}, {}
-local selectedFriend
-local RefreshAssignPopup
-local RefreshList
+friendSortScratch = {}
+contentHost, currentPage = nil, "Contacts"
+currentTopTab, currentBottomTab = "Friends", "Contacts"
+topTabButtons, bottomTabButtons = {}, {}
 
 ott1UIFriendsDB = ott1UIFriendsDB or {}
 db = ott1UIFriendsDB
@@ -51,11 +43,11 @@ db.groupOrder = db.groupOrder or {}
 db.collapsed = db.collapsed or {}
 for i, group in ipairs(db.groups) do db.groupOrder[group] = db.groupOrder[group] or i end
 
-local function ApplyFont(fontString)
+function ApplyFont(fontString)
     if fontString and fontString.SetFont then fontString:SetFont(FONT, 13, "THINOUTLINE") end
 end
 
-local function StyleTextTree(frame)
+function StyleTextTree(frame)
     if not frame or not frame.GetRegions then return end
     for _, region in ipairs({ frame:GetRegions() }) do
         if region and region.GetObjectType and region:GetObjectType() == "FontString" then ApplyFont(region) end
@@ -63,13 +55,13 @@ local function StyleTextTree(frame)
     for _, child in ipairs({ frame:GetChildren() }) do StyleTextTree(child) end
 end
 
-local function Backdrop(frame, bg, border)
+function Backdrop(frame, bg, border)
     frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     frame:SetBackdropColor(unpack(bg))
     frame:SetBackdropBorderColor(unpack(border))
 end
 
-local function CreateLightweightRowVisuals(frame)
+function CreateLightweightRowVisuals(frame)
     frame.rowBackground = frame:CreateTexture(nil, "BACKGROUND")
     frame.rowBackground:SetAllPoints(frame)
     frame.rowBorder = {}
@@ -92,15 +84,15 @@ local function CreateLightweightRowVisuals(frame)
     frame.rowBorder[4]:SetWidth(1)
 end
 
-local function SetRowBorderColor(frame, r, g, b, a)
+function SetRowBorderColor(frame, r, g, b, a)
     for i = 1, 4 do frame.rowBorder[i]:SetColorTexture(r, g, b, a) end
 end
 
-local function PlayClickSound()
+function PlayClickSound()
     if PlaySound then PlaySound(799) end -- BigWigs window close: SOUNDKIT.GS_TITLE_OPTION_EXIT
 end
 
-local function OwnPresence()
+function OwnPresence()
     local battleTag, accountID, isAFK, isDND
     if BNGetInfo then
         local _, tag, id, _, afk, dnd = BNGetInfo()
@@ -113,18 +105,18 @@ local function OwnPresence()
     return "Online", battleTag
 end
 
-local STATUS_SHORT = { Online = "Online", Away = "Away", DnD = "DnD", Offline = "Offline" }
+STATUS_SHORT = { Online = "Online", Away = "Away", DnD = "DnD", Offline = "Offline" }
 
-local function UpdateOwnStatusButton()
+function UpdateOwnStatusButton()
     if not friendsFrame or not friendsFrame.statusButton then return end
     local presence = OwnPresence()
     friendsFrame.statusButton.label:SetText(STATUS_SHORT[presence] or presence)
 end
 
-local STATUS_OPTIONS = { "Online", "Away", "DnD", "Offline" }
-local STATUS_LABELS = { Online = "Online", Away = "Away", DnD = "Do Not Disturb", Offline = "Appear Offline" }
+STATUS_OPTIONS = { "Online", "Away", "DnD", "Offline" }
+STATUS_LABELS = { Online = "Online", Away = "Away", DnD = "Do Not Disturb", Offline = "Appear Offline" }
 
-local function OwnFlags()
+function OwnFlags()
     local afk, dnd, offline = false, false, false
     local accountID
     if BNGetInfo then
@@ -136,7 +128,7 @@ local function OwnFlags()
     return afk, dnd, offline
 end
 
-local function SetOwnPresence(status)
+function SetOwnPresence(status)
     local bn = C_BattleNet
     local function SetAFK(value) if bn and bn.SetAFK then bn.SetAFK(value) elseif BNSetAFK then BNSetAFK(value) end end
     local function SetDND(value) if bn and bn.SetDND then bn.SetDND(value) elseif BNSetDND then BNSetDND(value) end end
@@ -152,7 +144,7 @@ local function SetOwnPresence(status)
     elseif status == "Offline" and not offline then SetOffline(true) end
 end
 
-local function CreateText(parent, text, size, color)
+function CreateText(parent, text, size, color)
     local fs = parent:CreateFontString(nil, "OVERLAY")
     fs:SetFont(FONT, size or 13, "THINOUTLINE")
     fs:SetTextColor(unpack(color or { 1, 1, 1 }))
@@ -160,7 +152,7 @@ local function CreateText(parent, text, size, color)
     return fs
 end
 
-local function SetEllipsizedText(fontString, text)
+function SetEllipsizedText(fontString, text)
     text = tostring(text or "")
     fontString:SetWordWrap(false)
     if fontString.SetNonSpaceWrap then fontString:SetNonSpaceWrap(false) end
@@ -186,7 +178,7 @@ local function SetEllipsizedText(fontString, text)
     fontString:SetText(table.concat(characters, "", 1, low) .. "...")
 end
 
-local function CreateButton(parent, text, width, height, onClick)
+function CreateButton(parent, text, width, height, onClick)
     local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
     button:SetSize(width, height or 26)
     Backdrop(button, { 0.12, 0.12, 0.12, 1 }, { 0, 0, 0, 1 })
@@ -201,17 +193,17 @@ local function CreateButton(parent, text, width, height, onClick)
     return button
 end
 
-local function FriendKey(name, server)
+function FriendKey(name, server)
     local fullName = name or ""
     if server and server ~= "" then fullName = fullName .. "-" .. server end
     return "WOW:" .. fullName
 end
 
-local function IsBattleNetApp(clientProgram)
+function IsBattleNetApp(clientProgram)
     return clientProgram == (BNET_CLIENT_APP or "BSAp") or clientProgram == "BSAp" or clientProgram == "App"
 end
 
-local function AddUniqueDetailPart(parts, value)
+function AddUniqueDetailPart(parts, value)
     if not value or value == "" then return end
     local normalized = strlower(value)
     for _, existing in ipairs(parts) do
@@ -220,7 +212,7 @@ local function AddUniqueDetailPart(parts, value)
     parts[#parts + 1] = value
 end
 
-local function FriendInfoList()
+function FriendInfoList()
     local entries = {}
     local numFriends = C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetNumFriends() or 0
     for i = 1, numFriends do
@@ -303,14 +295,14 @@ local function FriendInfoList()
     return entries
 end
 
-local function UpdateFriendCount(friends)
+function UpdateFriendCount(friends)
     if not friendsFrame or not friendsFrame.friendCount then return end
     local onlineCount = 0
     for _, friend in ipairs(friends) do if friend.online then onlineCount = onlineCount + 1 end end
     friendsFrame.friendCount:SetText(onlineCount .. "/" .. #friends .. " Online")
 end
 
-local function WhisperFriend(friend)
+function WhisperFriend(friend)
     if not friend then return end
     PlayClickSound()
     if friend.key and friend.key:match("^BN:") then
@@ -322,7 +314,7 @@ local function WhisperFriend(friend)
     end
 end
 
-local function FriendGameName(friend)
+function FriendGameName(friend)
     local client = friend and friend.gameProgram
     if not client then return "Offline" end
     if client == (BNET_CLIENT_WOW or "WoW") then
@@ -340,7 +332,7 @@ local function FriendGameName(friend)
     return client
 end
 
-local function ShowFriendTooltip(row, friend)
+function ShowFriendTooltip(row, friend)
     if not friend or not GameTooltip or not friendsFrame then return end
     GameTooltip:SetOwner(row, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
@@ -355,33 +347,11 @@ local function ShowFriendTooltip(row, friend)
     GameTooltip:Show()
 end
 
-local function RecentAllyInfoList()
-    local entries = {}
-    if not C_RecentAllies or not C_RecentAllies.GetRecentAllies then return entries end
-    if C_RecentAllies.IsRecentAllyDataReady and not C_RecentAllies.IsRecentAllyDataReady() then return entries end
-    for _, recent in ipairs(C_RecentAllies.GetRecentAllies() or {}) do
-        local character = recent.characterData or {}
-        local state = recent.stateData or {}
-        local interaction = recent.interactionData and recent.interactionData.interactions
-        local lastAction = interaction and interaction[1] and interaction[1].description
-        entries[#entries + 1] = {
-            key = "RA:" .. tostring(character.guid or character.fullName or character.name),
-            name = character.fullName or character.name or recent.name or "",
-            detail = state.currentLocation or lastAction or "Recent Ally",
-            online = state.isOnline, level = character.level, favorite = false,
-            isWoW = true, faction = character.factionName,
-            presenceIcon = state.isDND and FRIENDS_TEXTURE_DND or state.isAFK and FRIENDS_TEXTURE_AFK
-                or state.isOnline and FRIENDS_TEXTURE_ONLINE or FRIENDS_TEXTURE_OFFLINE,
-        }
-    end
-    return entries
-end
-
-local function GroupFor(key)
+function GroupFor(key)
     return db.assignments[key]
 end
 
-local function ShiftScrollBarRight(scrollFrame, amount)
+function ShiftScrollBarRight(scrollFrame, amount)
     local scrollBar = scrollFrame and scrollFrame.ScrollBar
     if not scrollBar then return end
     local anchors = {}
@@ -395,7 +365,7 @@ local function ShiftScrollBarRight(scrollFrame, amount)
     end
 end
 
-local function CreateScrollList(parent)
+function CreateScrollList(parent)
     list = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     ShiftScrollBarRight(list, 6)
     list:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -407,7 +377,7 @@ local function CreateScrollList(parent)
     list:SetScript("OnVerticalScroll", function(self, offset) ScrollFrame_OnVerticalScroll(self, offset, GROUP_ROW_HEIGHT) end)
 end
 
-local function CreateFriendRow(index)
+function CreateFriendRow(index)
     local row = CreateFrame("Button", nil, listContent)
     row:SetHeight(ROW_HEIGHT)
     row:SetPoint("TOPLEFT", 0, -((index - 1) * ROW_HEIGHT))
@@ -493,31 +463,6 @@ local function CreateFriendRow(index)
     end)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     return row
-end
-
-local function SortFriendNames(a, b)
-    local aName = string.lower(tostring(a.battleTag or a.bnetAccountName or a.accountName or a.name or ""))
-    local bName = string.lower(tostring(b.battleTag or b.bnetAccountName or b.accountName or b.name or ""))
-    if aName ~= bName then return aName < bName end
-    return tostring(a.key or "") < tostring(b.key or "")
-end
-
-local function AppendSortedFriendBuckets(groupFriends, ordered)
-    for category = 1, 3 do
-        for i = #friendSortScratch, 1, -1 do friendSortScratch[i] = nil end
-        for _, friend in ipairs(groupFriends) do
-            local friendCategory = friend.inGame and 1 or friend.online and 2 or 3
-            if friendCategory == category then
-                friendSortScratch[#friendSortScratch + 1] = friend
-            end
-        end
-        table.sort(friendSortScratch, SortFriendNames)
-        for _, friend in ipairs(friendSortScratch) do ordered[#ordered + 1] = friend end
-    end
-end
-
-local function SortGroupNames(a, b)
-    return string.lower(a) < string.lower(b)
 end
 
 RefreshList = function()
@@ -669,319 +614,11 @@ RefreshList = function()
     listContent:SetWidth(list:GetWidth())
 end
 
-local function CloseButton(parent)
-    local close = CreateFrame("Button", nil, parent, "UIPanelCloseButton")
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -3, -3)
-    close:SetScript("OnClick", function() PlayClickSound(); parent:Hide() end)
-    return close
-end
-
-local function CreatePopup(name, width, height, title)
-    local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
-    frame:SetSize(width, height)
-    frame:SetFrameStrata("DIALOG")
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    frame:SetPoint("CENTER")
-    Backdrop(frame, { 0.05, 0.05, 0.05, 0.8 }, { 0, 0, 0, 1 })
-    frame.title = CreateText(frame, title, 13, { 1, 1, 1 })
-    frame.title:SetJustifyH("CENTER")
-    frame.title:SetPoint("TOPLEFT", 20, -16)
-    frame.title:SetPoint("TOPRIGHT", -20, -16)
-    frame.title:SetHeight(24)
-    CloseButton(frame)
-    frame:Hide()
-    return frame
-end
-
-local function AssignFriend(friend, group)
-    if group == "Unassigned" then db.assignments[friend.key] = nil
-    else db.assignments[friend.key] = group end
-    assignPopup:Hide()
-    RefreshList()
-end
-
-local function OpenCreatePopup(friend)
-    createPopup.friend = friend
-    createPopup.editBox:SetText("")
-    createPopup:Show()
-    createPopup.editBox:SetFocus()
-end
-
-local function CreateGroup(name, friend)
-    name = strtrim(name or "")
-    if name == "" or name == GROUP_FAVORITES or name == "Unassigned" then return end
-    for _, group in ipairs(db.groups) do
-        if group:lower() == name:lower() then
-            createPopup:Hide()
-            if friend then AssignFriend(friend, group) end
-            return
-        end
-    end
-    db.groups[#db.groups + 1] = name
-    db.groupOrder[name] = #db.groups
-    PlayClickSound()
-    if friend then db.assignments[friend.key] = name end
-    createPopup:Hide()
-    if assignPopup:IsShown() then
-        assignPopup.friend = friend
-        RefreshAssignPopup()
-    end
-    RefreshList()
-end
-
-RefreshAssignPopup = function()
-    local popup = assignPopup
-    for _, button in ipairs(popup.groupButtons or {}) do button:Hide() end
-    popup.groupButtons = popup.groupButtons or {}
-    local buttonIndex = 0
-    local function AddChoice(label, group, y, isCreate)
-        buttonIndex = buttonIndex + 1
-        local button = popup.groupButtons[buttonIndex]
-        if not button then
-            button = CreateButton(popup, label, 408, 27)
-            popup.groupButtons[buttonIndex] = button
-            button:SetScript("OnClick", function(self)
-                if self.isCreate then
-                    local friend = popup.friend
-                    popup:Hide()
-                    OpenCreatePopup(friend)
-                else
-                    AssignFriend(popup.friend, self.group)
-                end
-            end)
-        end
-        button.isCreate = isCreate
-        button.group = group
-        button.label:SetText(label)
-        button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", popup, "TOPLEFT", 26, y)
-        button:Show()
-    end
-    AddChoice("Create New Group", nil, -54, true)
-    AddChoice(GROUP_FAVORITES, GROUP_FAVORITES, -86, false)
-    for i, group in ipairs(db.groups) do AddChoice(group, group, -117 - ((i - 1) * 31), false) end
-    AddChoice("Unassigned", "Unassigned", -117 - (#db.groups * 31), false)
-    popup:SetHeight(151 + (#db.groups * 31))
-end
-
-local function OpenAssignPopup(friend)
-    selectedFriend = friend or selectedFriend
-    if not selectedFriend then return end
-    assignPopup.friend = selectedFriend
-    RefreshAssignPopup()
-    assignPopup:Show()
-end
-
-local function AddAssignMenuOption()
-    if Menu and Menu.ModifyMenu and not _G.Ott1FriendsModernMenuHooked then
-        _G.Ott1FriendsModernMenuHooked = true
-        local tags = {
-            "MENU_UNIT_BN_FRIEND", "MENU_UNIT_BN_FRIEND_OFFLINE",
-            "MENU_UNIT_FRIEND", "MENU_UNIT_FRIEND_OFFLINE",
-        }
-        for _, tag in ipairs(tags) do
-            Menu.ModifyMenu(tag, function(_, rootDescription, contextData)
-                contextData = contextData or {}
-                local accountInfo = contextData.accountInfo
-                local gameInfo = accountInfo and accountInfo.gameAccountInfo
-                local name = contextData.name or contextData.accountName or contextData.characterName
-                    or (accountInfo and accountInfo.accountName) or (gameInfo and gameInfo.characterName)
-                local server = contextData.server
-                local accountID = contextData.bnetAccountID or contextData.bnetIDAccount or contextData.accountID
-                    or (accountInfo and accountInfo.bnetAccountID)
-                local friend
-                if accountID then
-                    local info = accountInfo or (C_BattleNet and C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(accountID))
-                    friend = {
-                        key = "BN:" .. tostring(accountID),
-                        name = name or (info and info.accountName),
-                        accountName = info and info.accountName,
-                        battleTag = info and info.battleTag,
-                        online = info and info.isOnline,
-                    }
-                elseif name then
-                    local normalizedName = strlower(name)
-                    for _, entry in ipairs(FriendInfoList()) do
-                        if entry.name and strlower(entry.name) == normalizedName
-                            or entry.accountName and strlower(entry.accountName) == normalizedName then
-                            friend = entry
-                            break
-                        end
-                    end
-                end
-                if not friend and name then
-                    friend = { key = accountID and ("BN:" .. tostring(accountID)) or FriendKey(name, server), name = name, online = true }
-                end
-                local function Assign()
-                    if friend then OpenAssignPopup(friend) end
-                end
-
-                local inserted = false
-                if rootDescription.EnumerateElementDescriptions and rootDescription.Insert and MenuUtil and MenuUtil.GetElementText then
-                    for index, description in rootDescription:EnumerateElementDescriptions() do
-                        local text = MenuUtil.GetElementText(description)
-                        if type(text) == "string" and text:lower():find("favorites", 1, true) then
-                            rootDescription:Insert(MenuUtil.CreateButton("Assign to Group", Assign), index)
-                            inserted = true
-                            break
-                        end
-                        if text == (OTHER_OPTIONS or "Other Options") or text == "Other Options" then
-                            rootDescription:Insert(MenuUtil.CreateButton("Assign to Group", Assign), index + 1)
-                            inserted = true
-                            break
-                        end
-                    end
-                end
-                if not inserted then rootDescription:CreateButton("Assign to Group", Assign) end
-            end)
-        end
-    end
-
-    if not UnitPopupMenus or not UnitPopupButtons then return end
-    if not UnitPopupButtons.OTT1_ASSIGN_FRIEND_GROUP then
-        UnitPopupButtons.OTT1_ASSIGN_FRIEND_GROUP = { text = "Assign to Group", dist = 0 }
-        local menus = { "FRIEND", "FRIEND_OFFLINE", "BN_FRIEND", "BN_FRIEND_OFFLINE" }
-        for _, menuName in ipairs(menus) do
-            local menu = UnitPopupMenus[menuName]
-            if menu then
-                local inserted = false
-                for i, item in ipairs(menu) do
-                    if item == "OTHER_SUBSECTION_TITLE" then
-                        table.insert(menu, i + 1, "OTT1_ASSIGN_FRIEND_GROUP")
-                        inserted = true
-                        break
-                    end
-                end
-                if not inserted then table.insert(menu, math.max(1, #menu), "OTT1_ASSIGN_FRIEND_GROUP") end
-            end
-        end
-    end
-    if UnitPopup_OnClick and not _G.Ott1FriendsPopupHooked then
-        _G.Ott1FriendsPopupHooked = true
-        hooksecurefunc("UnitPopup_OnClick", function(self)
-            if self.value ~= "OTT1_ASSIGN_FRIEND_GROUP" then return end
-            local dropdown = FriendsDropDown
-            local friend
-            if dropdown and dropdown.bnetIDAccount then
-                local info = C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(dropdown.bnetIDAccount)
-                friend = { key = "BN:" .. tostring(dropdown.bnetIDAccount), name = info and info.accountName or dropdown.name, online = info and info.gameAccountInfo and info.gameAccountInfo.isOnline }
-            elseif dropdown and dropdown.name then
-                friend = { key = FriendKey(dropdown.name, dropdown.server), name = dropdown.name, online = true }
-            end
-            OpenAssignPopup(friend)
-        end)
-        if UnitPopup_ShowMenu then
-            hooksecurefunc("UnitPopup_ShowMenu", function()
-                if C_Timer and C_Timer.After then
-                    C_Timer.After(0, function() StyleTextTree(_G.DropDownList1) end)
-                else
-                    StyleTextTree(_G.DropDownList1)
-                end
-            end)
-        end
-    end
-end
-
-local function BuildPopups()
-    assignPopup = CreatePopup("Ott1FriendsAssignPopup", 460, 180, "Assign to Group")
-    createPopup = CreatePopup("Ott1FriendsCreatePopup", 400, 180, "Enter Name of New Group")
-    createPopup.editBox = CreateFrame("EditBox", nil, createPopup, "InputBoxTemplate")
-    createPopup.editBox:SetAutoFocus(false)
-    createPopup.editBox:SetFont(FONT, 13, "THINOUTLINE")
-    createPopup.editBox:SetTextColor(1, 1, 1)
-    createPopup.editBox:SetJustifyH("LEFT")
-    createPopup.editBox:SetTextInsets(8, 8, 0, 0)
-    createPopup.editBox:SetPoint("TOPLEFT", 32, -60)
-    createPopup.editBox:SetPoint("TOPRIGHT", -32, -60)
-    createPopup.editBox:SetHeight(28)
-    -- InputBoxTemplate has no SetBackdrop API; its middle texture is the input field.
-    if createPopup.editBox.Middle then createPopup.editBox.Middle:SetColorTexture(0, 0, 0, 1) end
-    if createPopup.editBox.Left then createPopup.editBox.Left:Hide() end
-    if createPopup.editBox.Right then createPopup.editBox.Right:Hide() end
-    createPopup.editBox:SetScript("OnEnterPressed", function(self)
-        CreateGroup(self:GetText(), createPopup.friend)
-        self:ClearFocus()
-    end)
-    createPopup.editBox:SetScript("OnEscapePressed", function(self) createPopup:Hide(); self:ClearFocus() end)
-    createPopup:SetScript("OnHide", function() createPopup.editBox:ClearFocus() end)
-
-    addFriendPopup = CreatePopup("Ott1FriendsAddPopup", 360, 170, "Add Friend")
-    addFriendPopup.editBox = CreateFrame("EditBox", nil, addFriendPopup, "BackdropTemplate")
-    addFriendPopup.editBox:SetSize(300, 28)
-    addFriendPopup.editBox:SetPoint("TOP", addFriendPopup, "TOP", 0, -55)
-    addFriendPopup.editBox:SetAutoFocus(false)
-    addFriendPopup.editBox:SetFont(FONT, 13, "THINOUTLINE")
-    addFriendPopup.editBox:SetTextColor(1, 1, 1)
-    addFriendPopup.editBox:SetTextInsets(6, 6, 0, 0)
-    Backdrop(addFriendPopup.editBox, { 0, 0, 0, 1 }, { 0.25, 0.25, 0.25, 1 })
-    addFriendPopup.editBox:SetScript("OnEnterPressed", function(self)
-        local name = strtrim(self:GetText() or "")
-        if name ~= "" and C_FriendList and C_FriendList.AddFriend then C_FriendList.AddFriend(name) end
-        addFriendPopup:Hide()
-        self:ClearFocus()
-    end)
-    addFriendPopup.editBox:SetScript("OnEscapePressed", function(self) addFriendPopup:Hide(); self:ClearFocus() end)
-    CreateButton(addFriendPopup, "Add Friend", 120, 24, function()
-        addFriendPopup.editBox:GetScript("OnEnterPressed")(addFriendPopup.editBox)
-    end):SetPoint("BOTTOM", addFriendPopup, "BOTTOM", 0, 18)
-    addFriendPopup:SetScript("OnHide", function() addFriendPopup.editBox:ClearFocus() end)
-
-    battleTagPopup = CreatePopup("Ott1FriendsBattleTagPopup", 360, 150, "Your BattleTag")
-    battleTagPopup.message = CreateText(battleTagPopup, "Press Ctrl+C to copy", 13, { 0.7, 0.7, 0.7 })
-    battleTagPopup.message:SetPoint("TOP", battleTagPopup, "TOP", 0, -45)
-    battleTagPopup.editBox = CreateFrame("EditBox", nil, battleTagPopup, "BackdropTemplate")
-    battleTagPopup.editBox:SetSize(300, 28)
-    battleTagPopup.editBox:SetPoint("TOP", battleTagPopup, "TOP", 0, -72)
-    battleTagPopup.editBox:SetAutoFocus(false)
-    battleTagPopup.editBox:SetFont(FONT, 13, "THINOUTLINE")
-    battleTagPopup.editBox:SetTextColor(1, 1, 1)
-    battleTagPopup.editBox:SetTextInsets(6, 6, 0, 0)
-    Backdrop(battleTagPopup.editBox, { 0, 0, 0, 1 }, { 0.25, 0.25, 0.25, 1 })
-    battleTagPopup:SetScript("OnShow", function()
-        local _, tag = OwnPresence()
-        battleTagPopup.editBox:SetText(tag or "")
-        battleTagPopup.editBox:SetFocus()
-        battleTagPopup.editBox:HighlightText()
-    end)
-    battleTagPopup:SetScript("OnHide", function() battleTagPopup.editBox:ClearFocus() end)
-    battleTagPopup.editBox:EnableKeyboard(true)
-    battleTagPopup.editBox:SetScript("OnKeyDown", function(_, key)
-        if key == "C" and IsControlKeyDown and IsControlKeyDown() then
-            -- Let the EditBox's native Ctrl+C handler copy the selected BattleTag first.
-            C_Timer.After(0, function() if battleTagPopup and battleTagPopup:IsShown() then battleTagPopup:Hide() end end)
-        end
-    end)
-
-    deleteGroupPopup = CreatePopup("Ott1FriendsDeleteGroupPopup", 360, 150, "Delete Friend Group")
-    deleteGroupPopup.message = CreateText(deleteGroupPopup, "", 13)
-    deleteGroupPopup.message:SetPoint("TOPLEFT", 20, -48)
-    deleteGroupPopup.message:SetPoint("TOPRIGHT", -20, -48)
-    deleteGroupPopup.message:SetJustifyH("CENTER")
-    CreateButton(deleteGroupPopup, "Delete Group", 130, 24, function()
-        local group = deleteGroupPopup.groupName
-        if group then
-            for i = #db.groups, 1, -1 do if db.groups[i] == group then table.remove(db.groups, i) end end
-            db.groupOrder[group], db.collapsed[group] = nil, nil
-            for key, assigned in pairs(db.assignments) do if assigned == group then db.assignments[key] = nil end end
-            deleteGroupPopup:Hide()
-            RefreshList()
-        end
-    end):SetPoint("BOTTOMLEFT", deleteGroupPopup, "BOTTOMLEFT", 32, 18)
-    CreateButton(deleteGroupPopup, "Cancel", 130, 24, function() deleteGroupPopup:Hide() end):SetPoint("BOTTOMRIGHT", deleteGroupPopup, "BOTTOMRIGHT", -32, 18)
-    RefreshAssignPopup()
-end
-
-local function TabFont(tab)
+function TabFont(tab)
     return tab and (tab.Text or (tab.GetFontString and tab:GetFontString()))
 end
 
-local function StyleTabColors(tabs, selectedIndex)
+function StyleTabColors(tabs, selectedIndex)
     for i, tab in ipairs(tabs) do
         tab:SetScale(1)
         local text = TabFont(tab)
@@ -993,7 +630,7 @@ local function StyleTabColors(tabs, selectedIndex)
     end
 end
 
-local function CreateReplacementTab(parent, text, width, height, onClick)
+function CreateReplacementTab(parent, text, width, height, onClick)
     local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
     button:SetSize(width, height)
     Backdrop(button, { 0.02, 0.02, 0.02, 1 }, { 0.18, 0.18, 0.18, 1 })
@@ -1003,13 +640,13 @@ local function CreateReplacementTab(parent, text, width, height, onClick)
     return button
 end
 
-local function RemoveTabHighlights(tab)
+function RemoveTabHighlights(tab)
     if not tab then return end
     if tab.LeftHighlight then tab.LeftHighlight:Hide() end
     if tab.RightHighlight then tab.RightHighlight:Hide() end
 end
 
-local function StyleTabSystem(header)
+function StyleTabSystem(header)
     local system = header and header.TabSystem
     if not system or not system.tabs then return end
     local tabs = system.tabs
@@ -1050,7 +687,7 @@ local function StyleTabSystem(header)
     end
 end
 
-local function LayoutHeaderTabs(frame)
+function LayoutHeaderTabs(frame)
     local header = _G.FriendsTabHeader
     if not header then return end
     if header.TabSystem then
@@ -1090,7 +727,7 @@ local function LayoutHeaderTabs(frame)
     StyleTabColors(tabs, header.selectedTab or 1)
 end
 
-local function StyleBottomTabs(frame)
+function StyleBottomTabs(frame)
     local tabs = {}
     for i = 1, 8 do
         local tab = _G["FriendsFrameTab" .. i]
@@ -1128,7 +765,7 @@ local function StyleBottomTabs(frame)
     end
 end
 
-local function StyleBattleNetFrame()
+function StyleBattleNetFrame()
     local panel = _G.FriendsFrameBattlenetFrame
     if not panel or not friendsFrame or panel._ott1BattleNetStyled then return end
     panel._ott1BattleNetStyled = true
@@ -1180,7 +817,7 @@ local function StyleBattleNetFrame()
     StyleTextTree(panel)
 end
 
-local function UpdateTabStyles()
+function UpdateTabStyles()
     for _, button in ipairs(topTabButtons) do
         local selected = button.tabName == currentTopTab
         button.label:SetTextColor(selected and 1 or 0.55, selected and 1 or 0.55, selected and 1 or 0.55)
@@ -1193,267 +830,7 @@ local function UpdateTabStyles()
     end
 end
 
-local function BuildRaidRosterPanel()
-    if raidPanel or not contentHost then return end
-    raidPanel = CreateFrame("Frame", nil, contentHost)
-    raidPanel:SetAllPoints(contentHost)
-    raidPanel:SetFrameLevel(contentHost:GetFrameLevel() + 2)
-
-    raidScroll = CreateFrame("ScrollFrame", nil, raidPanel, "UIPanelScrollFrameTemplate")
-    ShiftScrollBarRight(raidScroll, 6)
-    raidScroll:SetPoint("TOPLEFT", raidPanel, "TOPLEFT", 0, 0)
-    raidScroll:SetPoint("BOTTOMRIGHT", raidPanel, "BOTTOMRIGHT", -26, 0)
-    raidContent = CreateFrame("Frame", nil, raidScroll)
-    raidContent:SetSize(1, 1)
-    raidScroll:SetScrollChild(raidContent)
-    raidScroll:SetScript("OnSizeChanged", function(self, width)
-        raidContent:SetWidth(math.max(1, width - 4))
-        if raidPanel:IsShown() and RefreshRaidRoster then RefreshRaidRoster() end
-    end)
-    raidScroll:SetScript("OnVerticalScroll", function(self, offset)
-        if ScrollFrame_OnVerticalScroll then ScrollFrame_OnVerticalScroll(self, offset, GROUP_ROW_HEIGHT) end
-    end)
-    raidGroupCards, raidGroupCounts = {}, {}
-
-    CanMoveRaidMembers = function()
-        if InCombatLockdown and InCombatLockdown() then
-            if UIErrorsFrame then UIErrorsFrame:AddMessage("Raid groups can only be changed out of combat.", 1, 0.2, 0.2, 1) end
-            return false
-        end
-        local canManage = (UnitIsGroupLeader and UnitIsGroupLeader("player"))
-            or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))
-        if not canManage then
-            if UIErrorsFrame then UIErrorsFrame:AddMessage("Only the raid leader or an assistant can move members.", 1, 0.2, 0.2, 1) end
-            return false
-        end
-        return true
-    end
-    GetDropSubgroup = function()
-        if GetCursorPosition and UIParent.GetEffectiveScale then
-            local x, y = GetCursorPosition()
-            local scale = UIParent:GetEffectiveScale()
-            if scale and scale > 0 then
-                x, y = x / scale, y / scale
-                for subgroup, card in ipairs(raidGroupCards) do
-                    if card:IsShown() and x >= card:GetLeft() and x <= card:GetRight()
-                        and y <= card:GetTop() and y >= card:GetBottom() then
-                        return subgroup
-                    end
-                end
-            end
-        end
-        local function FindGroup(frame)
-            while frame do
-                if frame.ott1RaidSubgroup then return frame.ott1RaidSubgroup end
-                frame = frame.GetParent and frame:GetParent()
-            end
-        end
-        local foci = GetMouseFoci and GetMouseFoci()
-        if type(foci) == "table" then
-            for _, focus in ipairs(foci) do
-                local subgroup = FindGroup(focus)
-                if subgroup then return subgroup end
-            end
-        end
-        return GetMouseFocus and FindGroup(GetMouseFocus())
-    end
-    MoveRaidMember = function(row, targetSubgroup)
-        if not targetSubgroup or targetSubgroup == row.raidSubgroup then return end
-        if not CanMoveRaidMembers() then return end
-        if (raidGroupCounts[targetSubgroup] or 0) >= 5 then
-            if UIErrorsFrame then UIErrorsFrame:AddMessage("That raid group is full.", 1, 0.2, 0.2, 1) end
-            return
-        end
-        if not SetRaidSubgroup then return end
-        SetRaidSubgroup(row.raidIndex, targetSubgroup)
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0.25, function()
-                if friendsFrame and friendsFrame:IsShown() and currentPage == "Raid" and raidPanel and raidPanel:IsShown() then
-                    RefreshRaidRoster()
-                end
-            end)
-        end
-    end
-
-    for subgroup = 1, 8 do
-        local card = CreateFrame("Frame", nil, raidContent, "BackdropTemplate")
-        card.ott1RaidSubgroup = subgroup
-        card:EnableMouse(true)
-        Backdrop(card, { 0.04, 0.04, 0.04, 0.8 }, { 0.25, 0.25, 0.25, 1 })
-        card.header = CreateText(card, "Group " .. subgroup, 13, { 1, 0.82, 0.05 })
-        card.header:SetPoint("TOPLEFT", card, "TOPLEFT", 7, -4)
-        card.count = CreateText(card, "0/5", 13, { 0.7, 0.7, 0.7 })
-        card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -7, -4)
-        card.members = {}
-        raidGroupCards[subgroup] = card
-    end
-
-    raidMessage = CreateText(raidPanel, "", 13, { 0.7, 0.7, 0.7 })
-    raidMessage:SetPoint("CENTER", raidPanel, "CENTER")
-    raidPanel:Hide()
-end
-
-RefreshRaidRoster = function()
-    if not raidPanel or not friendsFrame or not friendsFrame:IsShown() or currentPage ~= "Raid" then return end
-    if not IsInRaid or not IsInRaid() or not GetRaidRosterInfo then
-        raidScroll:Hide()
-        raidMessage:SetText("You are not currently in a raid.")
-        raidMessage:Show()
-        return
-    end
-
-    local groups = {}
-    for group = 1, 8 do groups[group] = {}; raidGroupCounts[group] = 0 end
-    local maxMembers = MAX_RAID_MEMBERS or 40
-    for index = 1, maxMembers do
-        local name, rank, subgroup, _, _, classFile, _, online, isDead, _, _, combatRole = GetRaidRosterInfo(index)
-        if name then
-            subgroup = tonumber(subgroup) or 1
-            if not groups[subgroup] then groups[subgroup] = {} end
-            groups[subgroup][#groups[subgroup] + 1] = {
-                name = name, rank = rank, classFile = classFile,
-                online = online, isDead = isDead, combatRole = combatRole,
-                raidIndex = index, subgroup = subgroup,
-            }
-            raidGroupCounts[subgroup] = raidGroupCounts[subgroup] + 1
-        end
-    end
-
-    local contentWidth = math.max(1, (raidScroll:GetWidth() or 1) - 4)
-    local cardWidth = math.floor((contentWidth - 8) / 2)
-    local cardHeight, cardGap = 118, 8
-    for subgroup = 1, 8 do
-        local card = raidGroupCards[subgroup]
-        local column = (subgroup - 1) % 2
-        local gridRow = math.floor((subgroup - 1) / 2)
-        card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", raidContent, "TOPLEFT", column * (cardWidth + cardGap), -gridRow * (cardHeight + cardGap))
-        card:SetSize(cardWidth, cardHeight)
-        card.count:SetText((raidGroupCounts[subgroup] or 0) .. "/5")
-        card:Show()
-
-        local members = groups[subgroup]
-        for memberIndex, member in ipairs(members) do
-            local row = card.members[memberIndex]
-            if not row then
-                row = CreateFrame("Button", nil, card)
-                CreateLightweightRowVisuals(row)
-                row.roleIcon = row:CreateTexture(nil, "ARTWORK")
-                row.roleIcon:SetSize(16, 16)
-                row.roleIcon:SetPoint("RIGHT", row, "RIGHT", -5, 0)
-                row.status = CreateText(row, "", 11, { 0.65, 0.65, 0.65 })
-                row.status:SetPoint("RIGHT", row.roleIcon, "LEFT", -2, 0)
-                row.status:SetWidth(36)
-                row.status:SetJustifyH("RIGHT")
-                row.name = CreateText(row, "", 13)
-                row.name:SetJustifyH("LEFT")
-                row:RegisterForClicks("LeftButtonUp")
-                row:RegisterForDrag("LeftButton")
-                row:SetScript("OnEnter", function(self)
-                    SetRowBorderColor(self, ACCENT[1], ACCENT[2], ACCENT[3], 1)
-                end)
-                row:SetScript("OnLeave", function(self) SetRowBorderColor(self, 0, 0, 0, 0) end)
-                row:SetScript("OnDragStart", function(self)
-                    if not CanMoveRaidMembers() then self._ott1CanDrop = false; return end
-                    self._ott1CanDrop = true
-                    self:SetAlpha(0.45)
-                end)
-                row:SetScript("OnDragStop", function(self)
-                    self:SetAlpha(1)
-                    if not self._ott1CanDrop then return end
-                    self._ott1CanDrop = false
-                    MoveRaidMember(self, GetDropSubgroup())
-                end)
-                card.members[memberIndex] = row
-            end
-            row.raidIndex = member.raidIndex
-            row.raidSubgroup = subgroup
-            row:SetPoint("TOPLEFT", card, "TOPLEFT", 3, -23 - ((memberIndex - 1) * 18))
-            row:SetPoint("TOPRIGHT", card, "TOPRIGHT", -3, -23 - ((memberIndex - 1) * 18))
-            row:SetHeight(18)
-            row.name:ClearAllPoints()
-            row.name:SetPoint("LEFT", row, "LEFT", 6, 0)
-            row.name:SetWidth(math.max(1, card:GetWidth() - 68))
-            SetEllipsizedText(row.name, member.name)
-            local color = member.classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[member.classFile]
-            if not member.online then row.name:SetTextColor(0.6, 0.6, 0.6)
-            elseif color then row.name:SetTextColor(color.r, color.g, color.b)
-            else row.name:SetTextColor(1, 1, 1) end
-
-            local role = member.combatRole
-            if (not role or role == "NONE") and UnitGroupRolesAssigned then
-                role = UnitGroupRolesAssigned("raid" .. member.raidIndex)
-            end
-            local roleTexture = RAID_ROLE_TEXTURES[role]
-            if roleTexture then row.roleIcon:SetTexture(roleTexture); row.roleIcon:Show()
-            else row.roleIcon:Hide() end
-            row.status:SetText(not member.online and "Offline" or member.isDead and "Dead" or "")
-            row:Show()
-        end
-        for memberIndex = #members + 1, #card.members do card.members[memberIndex]:Hide() end
-    end
-
-    raidContent:SetWidth(contentWidth)
-    raidContent:SetHeight(4 * cardHeight + 3 * cardGap)
-    raidMessage:Hide()
-    raidScroll:Show()
-end
-
-local function SelectFriendsPage(page)
-    currentPage = page
-    if raidPanel then raidPanel:Hide() end
-    for _, frameName in ipairs(EXTERNAL_PANELS) do
-        local panel = _G[frameName]
-        if panel then panel:Hide() end
-    end
-    if _G.FriendsFrameBattlenetFrame then
-        _G.FriendsFrameBattlenetFrame:Show()
-    end
-    if page == "Who" then
-        if list then list:Hide() end
-        if friendsFrame.pageMessage then
-            friendsFrame.pageMessage:SetText("Use the Blizzard Who search to find other players.")
-            friendsFrame.pageMessage:Show()
-        end
-    elseif page == "Raid" then
-        if list then list:Hide() end
-        if friendsFrame.pageMessage then friendsFrame.pageMessage:Hide() end
-        if InCombatLockdown and InCombatLockdown() then
-            if raidPanel then raidPanel:Hide() end
-        else
-            BuildRaidRosterPanel()
-            raidPanel:Show()
-            RefreshRaidRoster()
-        end
-    elseif page == "Contacts" or page == "Friends" or page == "Recent Allies" then
-        if list then list:Show() end
-    else
-        if list then list:Hide() end
-        local nativeName = NATIVE_PANELS[page]
-        local panel = nativeName and _G[nativeName]
-        if panel and contentHost then
-            panel:SetParent(contentHost)
-            panel:ClearAllPoints()
-            panel:SetAllPoints(contentHost)
-            panel:SetFrameLevel(contentHost:GetFrameLevel() + 1)
-            panel:Show()
-            if page == "Ignore List" and IgnoreList_Update then IgnoreList_Update()
-            elseif page == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update()
-            end
-            StyleTextTree(panel)
-            panel:Show()
-        else
-            if friendsFrame.pageMessage then friendsFrame.pageMessage:SetText(page .. " is unavailable."); friendsFrame.pageMessage:Show() end
-        end
-    end
-    if friendsFrame.pageMessage and page ~= "Who" and page ~= "Raid" and (FRIEND_LIST_PAGES[page] or (NATIVE_PANELS[page] and _G[NATIVE_PANELS[page]])) then
-        friendsFrame.pageMessage:Hide()
-    end
-    UpdateTabStyles()
-    if page == "Contacts" or page == "Friends" or page == "Recent Allies" then RefreshList() end
-end
-
-local function AddTabButton(parent, text, width, x, y, tabButtons, onClick)
+function AddTabButton(parent, text, width, x, y, tabButtons, onClick)
     local button = CreateButton(parent, text, width, 22, onClick)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     button.tabName = text
@@ -1461,7 +838,7 @@ local function AddTabButton(parent, text, width, x, y, tabButtons, onClick)
     return button
 end
 
-local function BuildFriendsFrame()
+function BuildFriendsFrame()
     if friendsFrame then return end
     friendsFrame = CreateFrame("Frame", "Ott1FriendsMainFrame", UIParent, "BackdropTemplate")
     friendsFrame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
@@ -1589,7 +966,7 @@ local function BuildFriendsFrame()
     UpdateTabStyles()
 end
 
-local function StyleFriendsFrame()
+function StyleFriendsFrame()
     BuildFriendsFrame()
     if not _G.Ott1FriendsInitComplete then
         _G.Ott1FriendsInitComplete = true
@@ -1621,72 +998,3 @@ local function StyleFriendsFrame()
     AddAssignMenuOption()
     RefreshList()
 end
-
-local events = CreateFrame("Frame")
-events:RegisterEvent("ADDON_LOADED")
-events:RegisterEvent("FRIENDLIST_UPDATE")
-events:RegisterEvent("BN_FRIEND_INFO_CHANGED")
-events:RegisterEvent("BN_FRIEND_LIST_SIZE_CHANGED")
-events:RegisterEvent("BN_INFO_CHANGED")
-events:RegisterEvent("PLAYER_FLAGS_CHANGED")
-events:RegisterEvent("BN_CUSTOM_MESSAGE_CHANGED")
-events:RegisterEvent("GROUP_ROSTER_UPDATE")
-events:RegisterEvent("WHO_LIST_UPDATE")
-events:RegisterEvent("SOCIAL_QUEUE_UPDATE")
-events:RegisterEvent("PLAYER_REGEN_DISABLED")
-events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:SetScript("OnEvent", function(_, event, addonName)
-    if event == "ADDON_LOADED" then
-        if addonName == "ott1UI_Friends" then
-            ott1UIFriendsDB = ott1UIFriendsDB or {}
-            db = ott1UIFriendsDB
-            db.groups = db.groups or {}
-            db.assignments = db.assignments or {}
-            db.groupOrder = db.groupOrder or {}
-            db.collapsed = db.collapsed or {}
-            for i, group in ipairs(db.groups) do db.groupOrder[group] = db.groupOrder[group] or i end
-        end
-        if addonName == "ott1UI_Friends" then
-            StyleFriendsFrame()
-            if C_AddOns and C_AddOns.LoadAddOn and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded("Blizzard_FriendsFrame") then
-                C_AddOns.LoadAddOn("Blizzard_FriendsFrame")
-            end
-        elseif addonName == "Blizzard_FriendsFrame" then
-            StyleFriendsFrame()
-        end
-        if addonName == "Blizzard_Menu" then AddAssignMenuOption() end
-    elseif not friendsFrame or not friendsFrame:IsShown() then
-        return
-    elseif event == "PLAYER_REGEN_DISABLED" then
-        if currentPage == "Raid" then
-            if raidPanel then raidPanel:Hide() end
-            if list then list:Hide() end
-            if friendsFrame and friendsFrame.pageMessage then friendsFrame.pageMessage:Hide() end
-        end
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        if currentPage == "Raid" and friendsFrame and friendsFrame:IsShown() then
-            SelectFriendsPage("Raid")
-        end
-    elseif event == "GROUP_ROSTER_UPDATE" then
-        if currentPage == "Raid" and not (InCombatLockdown and InCombatLockdown()) then
-            RefreshRaidRoster()
-        elseif currentPage == "Quick Join" and QuickJoinFrame_Update then
-            QuickJoinFrame_Update()
-        end
-    elseif event == "SOCIAL_QUEUE_UPDATE" then
-        if currentPage == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update() end
-    elseif event == "WHO_LIST_UPDATE" then
-        -- The Who panel owns its list updates.
-    elseif FRIEND_UPDATE_EVENTS[event] then
-        if FRIEND_LIST_PAGES[currentPage] then
-            RefreshList()
-        else
-            UpdateOwnStatusButton()
-            UpdateFriendCount(FriendInfoList())
-        end
-    else
-        return
-    end
-end)
-
-if FriendsFrame then StyleFriendsFrame() end

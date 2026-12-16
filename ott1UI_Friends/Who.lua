@@ -106,8 +106,8 @@ function SearchWho()
         SendWho(query)
     end
 
-    -- Watch the API cache as well as WHO_LIST_UPDATE. Some replies, especially
-    -- capped or empty searches, can update the cache before the UI event arrives.
+    -- Watch the API cache as well as WHO_LIST_UPDATE. Capped replies can update
+    -- the cache before the normal UI event arrives.
     if whoPendingQuery and C_Timer and C_Timer.NewTicker then
         local elapsed = 0
         whoSearchTicker = C_Timer.NewTicker(0.1, function(ticker)
@@ -115,8 +115,7 @@ function SearchWho()
             local count, total, names = WhoResultSnapshot()
             local resultSetChanged = count ~= previousCount or total ~= previousTotal or names ~= previousNames
             local cappedRepeat = count == 50 and total == 50 and canUseCurrentResults
-            local stableEmpty = count == 0 and total == 0 and elapsed >= 1
-            if resultSetChanged or cappedRepeat or stableEmpty then
+            if resultSetChanged or cappedRepeat then
                 whoSearchTicker = nil
                 ticker:Cancel()
                 RefreshWhoResults()

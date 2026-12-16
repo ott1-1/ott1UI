@@ -397,7 +397,7 @@ function CreateFriendRow(index)
         end
     end)
     row.deleteButton.label:ClearAllPoints()
-    row.deleteButton.label:SetPoint("CENTER", row.deleteButton, "CENTER", 1.5, 1)
+    row.deleteButton.label:SetPoint("CENTER", row.deleteButton, "CENTER", 1.5, 0.5)
     row.deleteButton.label:SetJustifyH("CENTER")
     row.deleteButton.label:SetJustifyV("MIDDLE")
     row.deleteButton:SetPoint("RIGHT", row, "RIGHT", -3, 0)

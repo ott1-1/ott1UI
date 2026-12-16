@@ -197,6 +197,7 @@ function SelectFriendsPage(page)
     currentPage = page
     if raidPanel then raidPanel:Hide() end
     if whoPanel then whoPanel:Hide() end
+    if ignorePanel then ignorePanel:Hide() end
     for _, frameName in ipairs(EXTERNAL_PANELS) do
         local panel = _G[frameName]
         if panel then panel:Hide() end
@@ -220,6 +221,12 @@ function SelectFriendsPage(page)
             raidPanel:Show()
             RefreshRaidRoster()
         end
+    elseif page == "Ignore List" then
+        if list then list:Hide() end
+        if friendsFrame.pageMessage then friendsFrame.pageMessage:Hide() end
+        BuildIgnorePanel()
+        ignorePanel:Show()
+        RefreshIgnoreList()
     elseif page == "Contacts" or page == "Friends" or page == "Recent Allies" then
         if list then list:Show() end
     else
@@ -232,16 +239,14 @@ function SelectFriendsPage(page)
             panel:SetAllPoints(contentHost)
             panel:SetFrameLevel(contentHost:GetFrameLevel() + 1)
             panel:Show()
-            if page == "Ignore List" and IgnoreList_Update then IgnoreList_Update()
-            elseif page == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update()
-            end
+            if page == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update() end
             StyleTextTree(panel)
             panel:Show()
         else
             if friendsFrame.pageMessage then friendsFrame.pageMessage:SetText(page .. " is unavailable."); friendsFrame.pageMessage:Show() end
         end
     end
-    if friendsFrame.pageMessage and page ~= "Who" and page ~= "Raid" and (FRIEND_LIST_PAGES[page] or (NATIVE_PANELS[page] and _G[NATIVE_PANELS[page]])) then
+    if friendsFrame.pageMessage and page ~= "Who" and page ~= "Raid" and page ~= "Ignore List" and (FRIEND_LIST_PAGES[page] or (NATIVE_PANELS[page] and _G[NATIVE_PANELS[page]])) then
         friendsFrame.pageMessage:Hide()
     end
     UpdateTabStyles()

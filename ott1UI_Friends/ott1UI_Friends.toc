@@ -13,4 +13,5 @@ Groups.lua
 Raid.lua
 RecentAllies.lua
 Who.lua
+Ignore.lua
 QuickJoin.lua

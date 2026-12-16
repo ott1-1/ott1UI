@@ -15,7 +15,7 @@ RAID_ROLE_TEXTURES = {
 FRIEND_LIST_PAGES = { Contacts = true, Friends = true, ["Recent Allies"] = true }
 NATIVE_PANELS = {
     ["Recruit a Friend"] = "RecruitAFriendFrame", Who = "WhoFrame",
-    ["Quick Join"] = "QuickJoinFrame", ["Ignore List"] = "IgnoreListFrame",
+    ["Quick Join"] = "QuickJoinFrame",
 }
 EXTERNAL_PANELS = { "RecentAlliesFrame", "RecruitAFriendFrame", "WhoFrame", "QuickJoinFrame", "IgnoreListFrame" }
 FRIEND_UPDATE_EVENTS = {

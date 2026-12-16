@@ -14,6 +14,7 @@ local LIVE_EVENTS = {
     "SOCIAL_QUEUE_UPDATE",
     "PLAYER_REGEN_DISABLED",
     "PLAYER_REGEN_ENABLED",
+    "IGNORELIST_UPDATE",
 }
 
 -- Presence, roster, and search events stay off until the friends window is open.
@@ -65,6 +66,8 @@ events:SetScript("OnEvent", function(_, event, addonName)
         if currentPage == "Quick Join" and QuickJoinFrame_Update then QuickJoinFrame_Update() end
     elseif event == "WHO_LIST_UPDATE" then
         HandleWhoListUpdate()
+    elseif event == "IGNORELIST_UPDATE" then
+        if currentPage == "Ignore List" then RefreshIgnoreList() end
     elseif FRIEND_UPDATE_EVENTS[event] then
         InvalidateFriendSnapshot()
         ScheduleFriendsRefresh()

@@ -381,9 +381,9 @@ footerGuildOnline, footerGuildTotal = 0, 0
 function UpdateFooterCounts()
     if not friendsFrame or not friendsFrame.friendCount or not friendsFrame:IsShown() then return end
     if friendsFrame.guildCount then
-        friendsFrame.guildCount:SetText("Online: G:" .. footerGuildOnline .. "/" .. footerGuildTotal)
+        friendsFrame.guildCount:SetText("Guild: " .. footerGuildOnline .. "/" .. footerGuildTotal)
     end
-    friendsFrame.friendCount:SetText("F:" .. footerFriendOnline .. "/" .. footerFriendTotal)
+    friendsFrame.friendCount:SetText("Friends: " .. footerFriendOnline .. "/" .. footerFriendTotal)
 end
 
 function UpdateGuildCount()

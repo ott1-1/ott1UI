@@ -30,6 +30,10 @@ function CreatePopup(name, width, height, title)
 end
 
 function AssignFriend(friend, group)
+    if not friend or not friend.key then
+        if assignPopup then assignPopup:Hide() end
+        return
+    end
     if group == "Unassigned" then db.assignments[friend.key] = nil
     else db.assignments[friend.key] = group end
     assignPopup:Hide()
@@ -56,7 +60,7 @@ function CreateGroup(name, friend)
     db.groups[#db.groups + 1] = name
     db.groupOrder[name] = #db.groups
     PlayClickSound()
-    if friend then db.assignments[friend.key] = name end
+    if friend and friend.key then db.assignments[friend.key] = name end
     createPopup:Hide()
     if assignPopup:IsShown() then
         assignPopup.friend = friend
@@ -130,7 +134,9 @@ function AddAssignMenuOption()
                 if accountID then
                     local info = accountInfo or (C_BattleNet and C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(accountID))
                     friend = {
-                        key = "BN:" .. tostring(accountID),
+                        key = StableBattleNetKey(info),
+                        isBNet = true,
+                        bnetAccountID = accountID,
                         name = name or (info and info.accountName),
                         accountName = info and info.accountName,
                         battleTag = info and info.battleTag,
@@ -153,7 +159,7 @@ function AddAssignMenuOption()
                     end
                 end
                 if not friend and name then
-                    friend = { key = accountID and ("BN:" .. tostring(accountID)) or FriendKey(name, server), name = name, online = true }
+                    friend = { key = FriendKey(name, server), name = name, online = true }
                 end
                 local function Assign()
                     if friend then OpenAssignPopup(friend) end
@@ -207,7 +213,11 @@ function AddAssignMenuOption()
             local friend
             if dropdown and dropdown.bnetIDAccount then
                 local info = C_BattleNet.GetAccountInfoByID and C_BattleNet.GetAccountInfoByID(dropdown.bnetIDAccount)
-                friend = { key = "BN:" .. tostring(dropdown.bnetIDAccount), name = info and info.accountName or dropdown.name, online = info and info.gameAccountInfo and info.gameAccountInfo.isOnline }
+                friend = {
+                    key = StableBattleNetKey(info), isBNet = true, bnetAccountID = dropdown.bnetIDAccount,
+                    name = info and info.accountName or dropdown.name,
+                    online = info and info.gameAccountInfo and info.gameAccountInfo.isOnline,
+                }
             elseif dropdown and dropdown.name then
                 friend = { key = FriendKey(dropdown.name, dropdown.server), name = dropdown.name, online = true }
             end

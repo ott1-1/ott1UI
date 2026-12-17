@@ -218,6 +218,26 @@ function FriendKey(name, server)
     return "WOW:" .. fullName
 end
 
+function ReadableString(value)
+    if value == nil or (issecretvalue and issecretvalue(value)) then return nil end
+    if type(value) ~= "string" or value == "" then return nil end
+    if value:find("|K", 1, true) then return nil end
+    return value
+end
+
+-- bnetAccountID is temporary and changes on a full client restart, so groups
+-- are stored by BattleTag. A title whisper target covers friends with no tag.
+function StableBattleNetKey(info)
+    if not info then return nil end
+    local tag = ReadableString(info.battleTag)
+    if tag then return "BT:" .. tag end
+    local id = info.bnetAccountID
+    if not id or not C_BattleNet or not C_BattleNet.GetDefaultTitleWhisperTarget then return nil end
+    local ok, target = pcall(C_BattleNet.GetDefaultTitleWhisperTarget, id)
+    target = ok and ReadableString(target) or nil
+    if target then return "TITLE:" .. target end
+end
+
 function IsBattleNetApp(clientProgram)
     return clientProgram == (BNET_CLIENT_APP or "BSAp") or clientProgram == "BSAp" or clientProgram == "App"
 end
@@ -321,7 +341,7 @@ function FriendInfoList()
                     else presenceIcon = onlineIcon end
                 end
                 local entry = {
-                    key = "BN:" .. tostring(info.bnetAccountID), name = name,
+                    key = StableBattleNetKey(info), isBNet = true, bnetAccountID = info.bnetAccountID, name = name,
                     accountName = displayCharacter and info.accountName or nil,
                     bnetAccountName = info.accountName, battleTag = info.battleTag,
                     note = info.note,
@@ -421,7 +441,7 @@ end
 function WhisperFriend(friend)
     if not friend then return end
     PlayClickSound()
-    if friend.key and friend.key:match("^BN:") then
+    if friend.isBNet then
         local target = friend.bnetAccountName or friend.battleTag or friend.accountName or friend.name
         if target and ChatFrame_SendSmartTell then ChatFrame_SendSmartTell(target)
         elseif target and ChatFrame_SendTell then ChatFrame_SendTell(target) end
@@ -570,9 +590,10 @@ function CreateFriendRow(index)
         if mouseButton ~= "RightButton" then return end
         selectedFriend = friend
         PlayClickSound()
-        if friend.key:match("^BN:") then
-            local id = tonumber(friend.key:sub(4))
-            if FriendsFrame_ShowBNDropdown then FriendsFrame_ShowBNDropdown(friend.name, friend.online, nil, nil, nil, true, id) end
+        if friend.isBNet then
+            if friend.bnetAccountID and FriendsFrame_ShowBNDropdown then
+                FriendsFrame_ShowBNDropdown(friend.name, friend.online, nil, nil, nil, true, friend.bnetAccountID)
+            end
         else
             if FriendsFrame_ShowDropdown then FriendsFrame_ShowDropdown(friend.name, friend.online, nil, nil, nil, true) end
         end

@@ -41,6 +41,11 @@ events:SetScript("OnEvent", function(_, event, addonName)
             db.groupOrder = db.groupOrder or {}
             db.collapsed = db.collapsed or {}
             for i, group in ipairs(db.groups) do db.groupOrder[group] = db.groupOrder[group] or i end
+            -- Older builds stored membership under session Battle.net IDs. Those
+            -- IDs point at different people after a restart, so drop them.
+            for key in pairs(db.assignments) do
+                if type(key) == "string" and key:sub(1, 3) == "BN:" then db.assignments[key] = nil end
+            end
             AddAssignMenuOption()
         end
         if addonName == "Blizzard_FriendsFrame" then InstallFriendsFrameHooks() end

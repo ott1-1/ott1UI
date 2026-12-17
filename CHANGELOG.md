@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.3.4 — 2026-12-17
+
+- Friend groups now stay with the same people after a full game restart. Battle.net account IDs change every session, so membership is stored by BattleTag instead. Groups assigned before this update need to be set again.
+
 ## 8.3.3 — 2026-12-16
 
 - Added an ignore list for viewing, adding, and removing ignored players.

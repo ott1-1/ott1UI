@@ -3,6 +3,7 @@
 ## 8.3.4 — 2026-12-17
 
 - Friend groups now stay with the same people after a full game restart. Battle.net account IDs change every session, so membership is stored by BattleTag instead. Groups assigned before this update need to be set again.
+- The footer now reads "Guild: x/y" and "Friends: a/b", separated by a vertical line.
 
 ## 8.3.3 — 2026-12-16
 

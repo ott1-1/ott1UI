@@ -2,11 +2,10 @@
 
 ## 8.4.0 — 2026-12-18
 
-- On a new character, ott1UI asks "Enable Addons & Load ott1UI Profiles?" with Yes and No.
-- Yes enables BigWigs, Northern Sky Raid Tools, Baganator, Syndicator, the EllesmereUI modules used by ott1UI (including Locales and Options), and all ott1UI modules.
-- If those addons are already running, the profiles load on that same reload. If they were disabled, a second prompt after the reload asks to reload again, and that reload applies the profiles.
+- On a new character, ott1UI shows a prompt titled ott1UI that asks "Enable Addons?" with Yes and No.
+- Yes enables BigWigs, Northern Sky Raid Tools (including Kit, Loot Council, and UI), Baganator, Syndicator, the EllesmereUI modules used by ott1UI, and all ott1UI modules. EllesmereUI Bags is turned off so it does not conflict with Baganator.
+- After that reload, a second prompt asks you to reload again. That reload applies the ott1UI profiles, including the EllesmereUI profile named ott1.
 - No is remembered for that character, and the prompt does not come back.
-- The profile loader stays unloaded until you agree to load the profiles.
 
 ## 8.3.4 — 2026-12-17
 

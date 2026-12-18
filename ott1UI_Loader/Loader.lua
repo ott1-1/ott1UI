@@ -103,13 +103,26 @@ local function SelectEditModeLayout()
     local presetCount = (Enum and Enum.EditModePresetLayoutsMeta and Enum.EditModePresetLayoutsMeta.NumValues) or 2
     local activeIndex = presetCount + targetCustomIndex
 
-    pcall(C_EditMode.SetActiveLayout, activeIndex)
-    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Edit Mode layout set to '" .. PROFILE .. "'.")
+    layoutData.activeLayout = activeIndex
+    if C_EditMode.SaveLayouts then
+        pcall(C_EditMode.SaveLayouts, layoutData)
+    end
+    local setOk = pcall(C_EditMode.SetActiveLayout, activeIndex)
+    if setOk then
+        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "Edit Mode layout set to '" .. PROFILE .. "'.")
+    else
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Could not activate Edit Mode layout '" .. PROFILE .. "'.")
+    end
 end
 
 -----------------------------------------------------------
 -- 3b. Blizzard Cooldown Manager (select existing spec layout)
 -----------------------------------------------------------
+local CDM_CLASS_IDS = {
+    WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5,
+    DEATHKNIGHT = 6, SHAMAN = 7, MAGE = 8, WARLOCK = 9, MONK = 10,
+    DRUID = 11, DEMONHUNTER = 12, EVOKER = 13,
+}
 local CDM_SPEC_NAMES = {
     DEATHKNIGHT = { "Blood", "Frost", "Unholy" },
     DEMONHUNTER = { "Havoc", "Vengeance", "Devourer" },
@@ -128,7 +141,10 @@ local CDM_SPEC_NAMES = {
 
 local function SelectCooldownManagerLayout()
     local _, class = UnitClass("player")
-    local specIndex = GetSpecialization and GetSpecialization()
+    local specIndex = C_SpecializationInfo and C_SpecializationInfo.GetSpecialization and C_SpecializationInfo.GetSpecialization()
+    if not (specIndex and specIndex > 0) and GetSpecialization then
+        specIndex = GetSpecialization()
+    end
     local names = class and CDM_SPEC_NAMES[class]
     local specName = names and specIndex and names[specIndex]
     if not specName then return end
@@ -143,11 +159,28 @@ local function SelectCooldownManagerLayout()
     local manager = settings and settings.GetLayoutManager and settings:GetLayoutManager()
     if not (manager and manager.GetLayoutByName and manager.SetActiveLayout) then return end
 
-    local specTag = _G.CooldownViewerUtil and CooldownViewerUtil.GetCurrentClassAndSpecTag
-        and CooldownViewerUtil.GetCurrentClassAndSpecTag()
-    local layout = manager:GetLayoutByName("ott1UI " .. specName, specTag)
+    -- Same spec tag the importer writes onto each Blizzard layout.
+    local classID = CDM_CLASS_IDS[class]
+    local importedTag = classID and (classID * 10 + specIndex)
+    local layoutName = "ott1UI " .. specName
+    local layout = importedTag and manager:GetLayoutByName(layoutName, importedTag)
     if not layout then
-        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cooldown Manager layout 'ott1UI " .. specName .. "' not found; skipping.")
+        local specTag = _G.CooldownViewerUtil and CooldownViewerUtil.GetCurrentClassAndSpecTag
+            and CooldownViewerUtil.GetCurrentClassAndSpecTag()
+        if specTag and specTag ~= importedTag then
+            layout = manager:GetLayoutByName(layoutName, specTag)
+        end
+    end
+    if not layout and manager.EnumerateLayouts then
+        for _, existing in manager:EnumerateLayouts() do
+            if type(existing) == "table" and existing.layoutName == layoutName then
+                layout = existing
+                break
+            end
+        end
+    end
+    if not layout then
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cooldown Manager layout '" .. layoutName .. "' not found; skipping.")
         return
     end
     local ok, result = pcall(manager.SetActiveLayout, manager, layout)

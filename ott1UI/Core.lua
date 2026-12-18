@@ -509,6 +509,9 @@ end
 -- Runs as PreClick of the secure Yes button; the secure /reload fires right after.
 local function AcceptAltSetup(frame)
     if frame.ott1Mode == "reload" then
+        -- Spec and Edit Mode are ready by the time this is clicked. Apply
+        -- every profile, including Cooldown Manager and Edit Mode, then reload.
+        ApplyAltProfiles()
         return
     end
 
@@ -630,9 +633,8 @@ altSetupFrame:SetScript("OnEvent", function(self)
         local db = AltDB()
         if db.altProfileDeclined and db.altProfileDeclined[key] then return end
         if db.altProfilePending and db.altProfilePending[key] then
-            -- Addons enabled by the first prompt are loaded now. Write the
-            -- profiles, then ask for the reload that makes them take effect.
-            ApplyAltProfiles()
+            -- Addons from the first prompt are loaded. Yes on this prompt
+            -- writes the profiles, including Cooldown Manager and Edit Mode.
             ShowAltSetupPopup("reload")
             return
         end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 8.4.1 — 2026-12-18
+
+- The second prompt also applies the Blizzard Edit Mode layout named ott1UI and the Blizzard Cooldown Manager layout for your current spec.
+
 ## 8.4.0 — 2026-12-18
 
 - On a new character, ott1UI shows a prompt titled ott1UI that asks "Enable Addons?" with Yes and No.

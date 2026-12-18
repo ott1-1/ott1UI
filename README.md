@@ -22,6 +22,8 @@ Copy all four folders (`ott1UI`, `ott1UI_Friends`, `ott1UI_Installer`, and `ott1
 
 ## Misc (not required, but nice)
 
+[Fonts](https://github.com/ott1-1/Fonts)
+
 [Clean Icons](https://github.com/AcidWeb/Clean-Icons-Mechagnome-Edition)
 
 [ElvUI Glues](https://www.wowinterface.com/downloads/info25941-ElvUILoginScreenandCharacterSelectGlues.html)

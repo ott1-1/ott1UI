@@ -263,18 +263,13 @@ local function SelectEUIProfile()
         return
     end
 
-    -- Exact name first, then a case-insensitive match.
+    -- The EllesmereUI profile is named "ott1". "ott1UI" is a different name and is not used.
     local targetProfile
-    for _, candidate in ipairs({ "ott1", PROFILE }) do
-        if db.profiles[candidate] ~= nil then
-            targetProfile = candidate
-            break
-        end
-    end
-    if not targetProfile then
+    if db.profiles["ott1"] ~= nil then
+        targetProfile = "ott1"
+    else
         for name in pairs(db.profiles) do
-            local lower = type(name) == "string" and name:lower()
-            if lower == "ott1" or lower == "ott1ui" then
+            if type(name) == "string" and name:lower() == "ott1" then
                 targetProfile = name
                 break
             end
@@ -287,14 +282,11 @@ local function SelectEUIProfile()
             names[#names + 1] = tostring(name)
         end
         table.sort(names)
-        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "No 'ott1' or 'ott1UI' EllesmereUI profile found (have: "
+        DEFAULT_CHAT_FRAME:AddMessage(ERR .. "No 'ott1' EllesmereUI profile found (have: "
             .. (#names > 0 and table.concat(names, ", ") or "none") .. ")—skipping.")
         return
     end
 
-    -- EllesmereUI's active profile is account-wide, so no per-character entry is
-    -- needed. Queue the switch; ott1UI\Core.lua applies it early on the next load
-    -- (before EllesmereUI's modules build) and verifies it after login.
     ott1UIDB = ott1UIDB or {}
     if db.activeProfile == targetProfile then
         ott1UIDB.pendingEUIProfile = nil
@@ -302,6 +294,8 @@ local function SelectEUIProfile()
         return
     end
 
+    -- Queue the switch; ott1UI\Core.lua applies it on the next load, before
+    -- the spec handler can move it, and again if that handler runs late.
     ott1UIDB.pendingEUIProfile = targetProfile
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "EllesmereUI profile queued for '" .. targetProfile .. "' on reload.")
 end
@@ -368,7 +362,7 @@ local function DoReload()
     end
 end
 
-function ott1:LoadProfiles()
+function ott1:LoadProfiles(opts)
     if InCombatLockdown() then
         DEFAULT_CHAT_FRAME:AddMessage(ERR .. "Cannot switch profiles or reload during combat.")
         return
@@ -390,6 +384,11 @@ function ott1:LoadProfiles()
     Step("EllesmereUI", SelectEUIProfile)
 
     local loadedMyslot = Step("Myslot", LoadMyslotProfile)
+    -- The alt-setup Yes button reloads itself with a secure /reload.
+    -- Calling C_UI.Reload here as well is blocked once a profile step has used pcall.
+    if type(opts) == "table" and opts.skipReload then
+        return
+    end
     if loadedMyslot and C_Timer and C_Timer.After then
         -- Give Myslot a short moment to finish applying action bars/binds before reloading
         C_Timer.After(1.5, DoReload)

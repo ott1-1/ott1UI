@@ -102,15 +102,22 @@ local CDM_POPUP_FONT = [[Interface\AddOns\ott1UI\Media\Fonts\Expressway.TTF]]
 local CDM_POPUP_FAIL_SOUND = [[Interface\AddOns\ott1UI\Media\Sounds\OhNo.ogg]]
 local CDM_POPUP_ACCENT = { 0.247, 0.780, 0.922 }
 
-local function CreateCDMPopupButton(parent, label, onClick)
-    local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+local function CreateCDMPopupButton(parent, label, onClick, secureReload)
+    -- secureReload: the button runs a secure "/reload" macro. ReloadUI() called
+    -- from insecure addon code is blocked (ADDON_ACTION_BLOCKED), but a secure
+    -- action button may trigger it. onClick then runs as PreClick (before the
+    -- reload) and is only for non-protected work such as enabling addons.
+    local button = CreateFrame("Button", nil, parent,
+        secureReload and "SecureActionButtonTemplate,BackdropTemplate" or "BackdropTemplate")
     button:SetSize(120, 24)
     button:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
     button:SetBackdropColor(0.12, 0.12, 0.12, 1)
     button:SetBackdropBorderColor(0, 0, 0, 1)
 
-    button.label = button:CreateFontString(nil, "OVERLAY")
-    button.label:SetFont(CDM_POPUP_FONT, 14, "THINOUTLINE")
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    if not button.label:SetFont(CDM_POPUP_FONT, 14, "OUTLINE") then
+        button.label:SetFont("Fonts\\FRIZQT__.TTF", 14, "OUTLINE")
+    end
     button.label:SetTextColor(1, 1, 1)
     button.label:SetText(label)
     button.label:SetPoint("CENTER")
@@ -121,7 +128,15 @@ local function CreateCDMPopupButton(parent, label, onClick)
     button:SetScript("OnLeave", function(self)
         self:SetBackdropBorderColor(0, 0, 0, 1)
     end)
-    button:SetScript("OnClick", onClick)
+    if secureReload then
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetAttribute("useOnKeyDown", false)
+        button:SetAttribute("type", "macro")
+        button:SetAttribute("macrotext", "/reload")
+        if onClick then button:SetScript("PreClick", onClick) end
+    else
+        button:SetScript("OnClick", onClick)
+    end
     return button
 end
 
@@ -278,11 +293,366 @@ ShowCDMNukePopup = function()
     frame:Show()
 end
 
+-----------------------------------------------------------
+-- New character: offer to enable ott1UI's addons and load profiles.
+-- This check stays here. ott1UI_Loader is loaded only after Yes.
+-----------------------------------------------------------
+local ALT_SETUP_ADDONS = {
+    "BigWigs",
+    "NorthernSkyRaidTools",
+    "NorthernSkyRaidTools_Kit",
+    "NorthernSkyRaidTools_LootCouncil",
+    "NorthernSkyRaidTools_LootCouncil_UI",
+    "NorthernSkyRaidTools_UI",
+    "Baganator",
+    "Syndicator",
+    "EllesmereUI",
+    "EllesmereUIActionBars",
+    "EllesmereUIAuraBuffReminders",
+    "EllesmereUIBlizzardSkin",
+    "EllesmereUIChat",
+    "EllesmereUICooldownManager",
+    "EllesmereUIDamageMeters",
+    "EllesmereUIGroupFinder",
+    "EllesmereUILocales",
+    "EllesmereUIMinimap",
+    "EllesmereUIMythicTimer",
+    "EllesmereUINameplates",
+    "EllesmereUIOptions",
+    "EllesmereUIQoL",
+    "EllesmereUIQuestTracker",
+    "EllesmereUIRaidFrames",
+    "EllesmereUIResourceBars",
+    "EllesmereUIUnitFrames",
+    "ott1UI",
+    "ott1UI_Friends",
+    "ott1UI_Installer",
+    "ott1UI_Loader",
+}
+local PROFILE_HOSTS = { "BigWigs", "NorthernSkyRaidTools", "Baganator", "EllesmereUI" }
+local PROFILE_NAME = "ott1UI"
+local ALT_ENABLE_TEXT = "Enable Addons?"
+local ALT_HEADER_TEXT = "|cFF3FC7EBott1|r|cFFFFFFFFUI|r"
+local ALT_RELOAD_TEXT = "Reload to apply |cFF3FC7EBott1|r|cFFFFFFFFUI|r profiles?"
+
+local RunMissingCDMCheck
+
+local function AltPlayerKey()
+    local name = UnitName("player")
+    local realm = GetRealmName()
+    if name and realm and realm ~= "" then
+        return name .. " - " .. realm
+    end
+    return name
+end
+
+local function AddonExists(name)
+    return name and C_AddOns and C_AddOns.DoesAddOnExist and C_AddOns.DoesAddOnExist(name)
+end
+
+local function AddonLoaded(name)
+    return name and C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name)
+end
+
+local function AltDB()
+    ott1UIDB = ott1UIDB or {}
+    return ott1UIDB
+end
+
+-- installed, applied. nil, nil means the host is not loaded, so the database is unavailable.
+local function HostProfileStatus(host, playerKey)
+    if not AddonLoaded(host) then
+        return nil, nil
+    end
+
+    if host == "BigWigs" then
+        local db = _G.BigWigs3DB
+        if type(db) ~= "table" then return false, false end
+        local installed = type(db.profiles) == "table" and db.profiles[PROFILE_NAME] ~= nil
+        if not installed and type(db.namespaces) == "table" then
+            for _, ns in pairs(db.namespaces) do
+                if type(ns) == "table" and type(ns.profiles) == "table" and ns.profiles[PROFILE_NAME] ~= nil then
+                    installed = true
+                    break
+                end
+            end
+        end
+        local applied = type(db.profileKeys) == "table" and playerKey and db.profileKeys[playerKey] == PROFILE_NAME
+        return installed, applied
+    end
+
+    if host == "NorthernSkyRaidTools" then
+        local db = _G.NSRT
+        if type(db) ~= "table" then return false, false end
+        local installed = type(db.Profiles) == "table" and db.Profiles[PROFILE_NAME] ~= nil
+        local applied = type(db.ProfileKeys) == "table" and playerKey and db.ProfileKeys[playerKey] == PROFILE_NAME
+        return installed, applied
+    end
+
+    if host == "Baganator" then
+        local cfg = _G.BAGANATOR_CONFIG
+        local installed = type(cfg) == "table" and type(cfg.Profiles) == "table" and cfg.Profiles[PROFILE_NAME] ~= nil
+        return installed, _G.BAGANATOR_CURRENT_PROFILE == PROFILE_NAME
+    end
+
+    if host == "EllesmereUI" then
+        local db = _G.EllesmereUIDB
+        if type(db) ~= "table" or type(db.profiles) ~= "table" then
+            return false, false
+        end
+        local target = db.profiles["ott1"] ~= nil and "ott1" or nil
+        if not target then
+            for name in pairs(db.profiles) do
+                if type(name) == "string" and name:lower() == "ott1" then
+                    target = name
+                    break
+                end
+            end
+        end
+        return target ~= nil, target ~= nil and db.activeProfile == target
+    end
+
+    return nil, nil
+end
+
+-- "applied": this character is already on the ott1UI profiles.
+-- "missing": every installed host is loaded and none contains a profile.
+-- "offer": profiles are present, or a host is still disabled so we cannot see them.
+local function ProfileOfferState(playerKey)
+    local anyExists, anyUnknown, anyInstalled, allApplied = false, false, false, true
+    for _, host in ipairs(PROFILE_HOSTS) do
+        if AddonExists(host) then
+            anyExists = true
+            local installed, applied = HostProfileStatus(host, playerKey)
+            if installed == nil then
+                anyUnknown = true
+                allApplied = false
+            else
+                if installed then anyInstalled = true end
+                if not applied then allApplied = false end
+            end
+        end
+    end
+    if not anyExists then return "missing" end
+    if not anyUnknown and allApplied and anyInstalled then return "applied" end
+    if not anyUnknown and not anyInstalled then return "missing" end
+    return "offer"
+end
+
+local function AltSetupBlocksCDM()
+    if _G.Ott1AltSetupFrame and _G.Ott1AltSetupFrame:IsShown() then
+        return true
+    end
+    local key = AltPlayerKey()
+    local db = _G.ott1UIDB
+    return key and type(db) == "table" and type(db.altProfilePending) == "table" and db.altProfilePending[key] and true or false
+end
+
+local function EnableAltAddons()
+    local character = UnitGUID("player")
+    for _, name in ipairs(ALT_SETUP_ADDONS) do
+        if AddonExists(name) and C_AddOns.EnableAddOn then
+            C_AddOns.EnableAddOn(name, character)
+        end
+    end
+    -- EllesmereUI Bags and Baganator both take the bags. Turn Bags off
+    -- before the first reload so only Baganator comes back up.
+    if AddonExists("EllesmereUIBags") and C_AddOns.DisableAddOn then
+        local bagsState = C_AddOns.GetAddOnEnableState and C_AddOns.GetAddOnEnableState("EllesmereUIBags", character)
+        if not C_AddOns.GetAddOnEnableState or (tonumber(bagsState) or 0) > 0 then
+            C_AddOns.DisableAddOn("EllesmereUIBags", character)
+        end
+    end
+    if C_AddOns.SaveAddOns then
+        C_AddOns.SaveAddOns()
+    end
+end
+
+local function ApplyAltProfiles()
+    if InCombatLockdown() then
+        print(CHAT_ERROR .. "Can't run while in combat.")
+        return
+    end
+    if not AddonLoaded("ott1UI_Loader") then
+        local loaded, reason = C_AddOns.LoadAddOn("ott1UI_Loader")
+        if not loaded then
+            print(CHAT_ERROR .. "Couldn't load ott1UI_Loader (" .. tostring(reason) .. "). Is the folder installed and enabled?")
+            return
+        end
+    end
+    local key = AltPlayerKey()
+    local db = AltDB()
+    if key and type(db.altProfilePending) == "table" then
+        db.altProfilePending[key] = nil
+    end
+    if ott1UI.LoadProfiles then
+        ott1UI:LoadProfiles({ skipReload = true })
+    end
+end
+
+local function DeclineAltSetup(frame)
+    local key = AltPlayerKey()
+    local db = AltDB()
+    if key then
+        db.altProfileDeclined = db.altProfileDeclined or {}
+        db.altProfileDeclined[key] = true
+        if type(db.altProfilePending) == "table" then
+            db.altProfilePending[key] = nil
+        end
+    end
+    frame:Hide()
+    if RunMissingCDMCheck then
+        RunMissingCDMCheck()
+    end
+end
+
+-- Runs as PreClick of the secure Yes button; the secure /reload fires right after.
+local function AcceptAltSetup(frame)
+    if frame.ott1Mode == "reload" then
+        return
+    end
+
+    EnableAltAddons()
+    local key = AltPlayerKey()
+    local db = AltDB()
+    if key then
+        db.altProfilePending = db.altProfilePending or {}
+        db.altProfilePending[key] = true
+    end
+end
+
+local function PulseAltSetup(frame)
+    frame.ott1PulseID = (frame.ott1PulseID or 0) + 1
+    local pulseID = frame.ott1PulseID
+    local pulseElapsed = 0
+    local pulseDuration = 2.24
+    -- Pulse the border only. Filling the frame white hides the white label.
+    frame:SetBackdropColor(0.05, 0.05, 0.05, 0.8)
+    frame:SetScript("OnUpdate", function(self, elapsed)
+        if self.ott1PulseID ~= pulseID then return end
+        pulseElapsed = math.min(pulseElapsed + elapsed, pulseDuration)
+        local progress = pulseElapsed / pulseDuration
+        local brightness = (1 - math.cos(progress * math.pi * 4)) / 2
+        self:SetBackdropBorderColor(
+            CDM_POPUP_ACCENT[1] * brightness,
+            CDM_POPUP_ACCENT[2] * brightness,
+            CDM_POPUP_ACCENT[3] * brightness,
+            1)
+        if progress >= 1 then
+            self:SetBackdropBorderColor(0, 0, 0, 1)
+            self:SetScript("OnUpdate", nil)
+        end
+    end)
+end
+
+local function ShowAltSetupPopup(mode)
+    local frame = _G.Ott1AltSetupFrame
+    if not frame then
+        frame = CreateFrame("Frame", "Ott1AltSetupFrame", UIParent, "BackdropTemplate")
+        frame:SetSize(460, 156)
+        frame:SetFrameStrata("DIALOG")
+        frame:SetClampedToScreen(true)
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+        frame:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8x8",
+            edgeFile = "Interface\\Buttons\\WHITE8x8",
+            edgeSize = 1,
+        })
+        frame:SetBackdropColor(0.05, 0.05, 0.05, 0.8)
+        frame:SetBackdropBorderColor(0, 0, 0, 1)
+
+        -- Child sits above the backdrop. A FontString on the backdrop frame
+        -- itself can be covered, and SetHeight on a two-point string can
+        -- give it an empty rect so nothing draws.
+        frame.content = CreateFrame("Frame", nil, frame)
+        frame.content:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -16)
+        frame.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -24, 48)
+        frame.content:SetFrameLevel(frame:GetFrameLevel() + 2)
+
+        frame.header = frame.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        if not frame.header:SetFont(CDM_POPUP_FONT, 22, "OUTLINE") then
+            frame.header:SetFont("Fonts\\FRIZQT__.TTF", 22, "OUTLINE")
+        end
+        frame.header:SetJustifyH("CENTER")
+        frame.header:SetText(ALT_HEADER_TEXT)
+        frame.header:SetPoint("TOP", frame.content, "TOP", 0, 0)
+
+        frame.message = frame.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        if not frame.message:SetFont(CDM_POPUP_FONT, 16, "OUTLINE") then
+            frame.message:SetFont("Fonts\\FRIZQT__.TTF", 16, "OUTLINE")
+        end
+        frame.message:SetTextColor(1, 1, 1)
+        frame.message:SetJustifyH("CENTER")
+        frame.message:SetJustifyV("MIDDLE")
+        frame.message:SetWordWrap(true)
+        frame.message:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -32)
+        frame.message:SetPoint("BOTTOMRIGHT", frame.content, "BOTTOMRIGHT", 0, 0)
+
+        frame.yesButton = CreateCDMPopupButton(frame, "Yes", function()
+            AcceptAltSetup(frame)
+        end, true)
+        frame.yesButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 34, 16)
+
+        frame.noButton = CreateCDMPopupButton(frame, "No", function()
+            DeclineAltSetup(frame)
+        end)
+        frame.noButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -34, 16)
+    end
+
+    frame.ott1Mode = mode
+    frame.message:SetText(mode == "reload" and ALT_RELOAD_TEXT or ALT_ENABLE_TEXT)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 18)
+    frame:Show()
+    PulseAltSetup(frame)
+end
+
+local altSetupFrame = CreateFrame("Frame")
+altSetupFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+altSetupFrame:SetScript("OnEvent", function(self)
+    self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    local function CheckAltSetup()
+        if InCombatLockdown() then
+            self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            self:SetScript("OnEvent", function(frame)
+                frame:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                frame:SetScript("OnEvent", nil)
+                CheckAltSetup()
+            end)
+            return
+        end
+        local key = AltPlayerKey()
+        if not key then return end
+        local db = AltDB()
+        if db.altProfileDeclined and db.altProfileDeclined[key] then return end
+        if db.altProfilePending and db.altProfilePending[key] then
+            -- Addons enabled by the first prompt are loaded now. Write the
+            -- profiles, then ask for the reload that makes them take effect.
+            ApplyAltProfiles()
+            ShowAltSetupPopup("reload")
+            return
+        end
+        if ProfileOfferState(key) == "offer" then
+            ShowAltSetupPopup("enable")
+        end
+    end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1.5, CheckAltSetup)
+    else
+        CheckAltSetup()
+    end
+end)
+
 local cdmPromptFrame = CreateFrame("Frame")
 cdmPromptFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 cdmPromptFrame:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_ENTERING_WORLD")
     local function CheckForMissingLayouts()
+        if AltSetupBlocksCDM() then return end
         if InCombatLockdown() then
             self:RegisterEvent("PLAYER_REGEN_ENABLED")
             self:SetScript("OnEvent", function(frame)
@@ -315,6 +685,7 @@ cdmPromptFrame:SetScript("OnEvent", function(self)
             ShowCDMMissingPopup(classToken, coloredClass)
         end
     end
+    RunMissingCDMCheck = CheckForMissingLayouts
     if C_Timer and C_Timer.After then C_Timer.After(3, CheckForMissingLayouts) else CheckForMissingLayouts() end
 end)
 
@@ -452,25 +823,27 @@ local function ConsumePendingEUIProfile()
     appliedEarly = ApplyEUIProfile(target, false)
 end
 
--- Late pass (after login): finish or redo the switch if the early one could not
--- run or something (e.g. a spec->profile assignment) moved it elsewhere.
+-- EllesmereUI's spec handler can switch away from ott1 for several seconds
+-- after login on a new character. Keep putting ott1 back until that settles.
 local function VerifyPendingEUIProfile()
     if not pendingTarget then
-        return
+        return true
     end
-    local target = pendingTarget
+    local _, db = GetEllesmereDB()
+    if type(db) ~= "table" then
+        return false
+    end
+    if not appliedEarly or db.activeProfile ~= pendingTarget then
+        ApplyEUIProfile(pendingTarget, true)
+        appliedEarly = true
+    end
+    return db.activeProfile == pendingTarget
+end
+
+local function FinishPendingEUIProfile()
     pendingTarget = nil
     if type(_G.ott1UIDB) == "table" then
         _G.ott1UIDB.pendingEUIProfile = nil
-    end
-
-    local _, db = GetEllesmereDB()
-    if type(db) ~= "table" then
-        return
-    end
-
-    if not appliedEarly or db.activeProfile ~= target then
-        ApplyEUIProfile(target, true)
     end
 end
 
@@ -486,12 +859,25 @@ euiPostLoadFrame:SetScript("OnEvent", function(self, event, addonName)
         ott1UIDB = ott1UIDB or {}
         ConsumePendingEUIProfile()
     else
-        -- EllesmereUI's own spec handler also runs on this event; wait a moment
-        -- so it has settled before verifying.
-        if C_Timer and C_Timer.After then
-            C_Timer.After(2, VerifyPendingEUIProfile)
-        else
-            VerifyPendingEUIProfile()
+        self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+        if not pendingTarget then
+            return
         end
+        -- Spec data on a new character can arrive up to about ten seconds
+        -- after login and switch the profile again. Re-apply until then.
+        if not (C_Timer and C_Timer.NewTicker) then
+            VerifyPendingEUIProfile()
+            FinishPendingEUIProfile()
+            return
+        end
+        local checks = 0
+        C_Timer.NewTicker(1, function(ticker)
+            checks = checks + 1
+            VerifyPendingEUIProfile()
+            if checks >= 12 then
+                ticker:Cancel()
+                FinishPendingEUIProfile()
+            end
+        end)
     end
 end)

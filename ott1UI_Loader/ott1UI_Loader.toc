@@ -2,7 +2,7 @@
 ## Title: |cFF3FC7EBott1|r|cFFFFFFFFUI Loader|r
 ## Notes: Selects existing ott1UI profiles on alt characters without overwriting customizations. Type /oui load to load.
 ## Author: ott1
-## Version: 8.4.0
+## Version: 8.4.1
 ## IconTexture: Interface\AddOns\ott1UI\Media\Orangutang
 ## Dependencies: ott1UI
 ## LoadOnDemand: 1
